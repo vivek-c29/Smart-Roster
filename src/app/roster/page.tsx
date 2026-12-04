@@ -7,6 +7,7 @@ import { prettyMonth } from "@/lib/labels";
 import { MonthPicker } from "@/components/MonthPicker";
 import { GenerateButton } from "@/components/GenerateButton";
 import { RosterView } from "@/components/roster/RosterView";
+import { aiConfigured } from "@/lib/ai/gemini";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +67,7 @@ export default async function RosterPage(props: PageProps<"/roster">) {
           coverage={state.coverage}
           initialGroupBy={groupBy}
           initialKey={key}
+          aiEnabled={aiConfigured()}
         />
       )}
     </div>

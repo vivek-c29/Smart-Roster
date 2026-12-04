@@ -9,7 +9,7 @@
 | DB | Neon Postgres via Prisma | Central shared database, free tier, quick wake-up. Prisma schema doubles as the data-model doc. |
 | Hosting | Vercel | Always-on public URL, deploys on git push |
 | Tests | Vitest | Fast unit tests for the pure engine |
-| AI (optional) | Claude API | Conflict explanations and copilot. The key is server-side only. |
+| AI (optional) | Gemini API (plain `fetch`, no SDK) | Conflict explanations and copilot; free tier available. The key is server-side only. |
 
 SQLite is not an option because Vercel's filesystem isn't persistent.
 
@@ -27,10 +27,13 @@ src/
     setup/               index + setup/[entity]: CRUD for every entity, driven by setup-config.ts
     risk/                single-point-of-failure report + people risk (USP 3)
     fairness/            Sunday/weekend/backup fairness per employee (USP 5)
+    copilot/             AI copilot chat (USP 4)
     api/
       roster/            GET (saved roster + fresh conflicts), generate, edit, apply-suggestion
       changes/           preview (what-if, saves nothing), apply (save leave + repair)
       setup/[entity]/    POST create; [id]/ PUT update, DELETE (all auto-repair saved rosters)
+      roster/export      CSV download (grid | detailed)
+      ai/                chat (copilot), explain (one conflict)
   components/
     ui.tsx               Button, Modal, Card, SeverityBadge, ErrorText
     EntityTable, EntityForm, SetupManager, SetupTabs   generic setup screens
@@ -46,6 +49,8 @@ src/
     roster-view.ts       grid lookups and Group-by sections (client-safe)
     labels.ts            names, colours, date formatting (client-safe)
     csv.ts               roster -> CSV (grid and detailed)
+    ai/gemini.ts         Gemini client: model fallback, 40 s timeout
+    ai/copilot.ts        read-only tools over the engine, the tool-calling loop, explainConflict
     api.ts / client-api.ts   { data } / { error } helpers on the server and in the browser
     engine/              PURE: no Prisma/React imports
       types.ts           shared types
@@ -177,8 +182,14 @@ automatically; the validator shows the impact and the suggestions offer one-clic
    brand-processes left short if they are away (trained people without them < highest requirement),
    which also covers D5 (one absence creating gaps across brands). "Train" adds a BACKUP assignment
    through the normal setup API, so saved rosters are repaired.
-4. **AI copilot (if time).** Natural language → Claude with tools (`previewLeave`, `explainConflict`) →
-   reuses the what-if engine. The AI never edits data directly. A human clicks Apply.
+4. **AI copilot.** Natural language → Gemini with function calling → **read-only** tools that run the engine
+   (`get_roster_summary`, `get_conflicts`, `who_works_on`, `get_employee_month`, `get_brand_coverage`,
+   `preview_leave`, `get_risk`). The loop runs at most 6 tool rounds. `preview_leave` uses `previewChange` and
+   returns a proposal card; only the manager's Apply click saves it (via `/api/changes/apply`). The AI never
+   writes data. Tool results carry weekday names so the model never calculates dates. "Explain (AI)" on any
+   conflict sends the conflict plus that day's facts and asks for cause, fixes with trade-offs and a
+   recommendation. Model: `GEMINI_MODEL` or `gemini-2.5-flash`, falling back to `gemini-flash-lite-latest`
+   when busy (HTTP 503/429). Without `GEMINI_API_KEY` the AI buttons are hidden and the routes return 503.
 5. **Fairness and export.** Sunday-off balancing (weekly-off cost + the "fewest Sundays chooses first"
    order). `fairnessReport()` (engine) feeds `/fairness`: Sunday/weekend offs, preferred days honoured,
    backup covers, holidays worked per person. Sunday comparisons include only people who prefer Sunday or

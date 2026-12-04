@@ -62,4 +62,7 @@ The brief says not all information is given and asks us to state our assumptions
 17. **Sunday fairness** applies to people who prefer Sunday or have no preference. Each week, people with the
     fewest Sunday offs so far choose first (after people with no backup, who must choose first so clients stay
     covered). Someone who prefers a weekday is not counted as "short of Sundays".
-18. The demo month is **January 2027** (includes Republic Day, 26 Jan, to show holiday handling).
+18. **The AI only advises.** The copilot reads the roster through the same engine and can preview a leave,
+    but it cannot save anything. Every change needs the manager's click. AI text is never the source of truth;
+    the validator is.
+19. The demo month is **January 2027** (includes Republic Day, 26 Jan, to show holiday handling).

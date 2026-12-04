@@ -3,6 +3,8 @@
 // page re-runs the validator on every load and after every edit.
 import { useState } from "react";
 import { SeverityBadge } from "../ui";
+import { callApi } from "@/lib/client-api";
+import { SimpleMarkdown } from "../SimpleMarkdown";
 import { prettyDate } from "@/lib/labels";
 import type { Conflict, Severity, Suggestion } from "@/lib/engine/types";
 
@@ -13,6 +15,7 @@ export function canApply(s: Suggestion): boolean {
 
 type ItemProps = {
   conflict: Conflict;
+  explainMonth?: string | null; // set when AI is configured: shows an "Explain" button
   busy: boolean;
   onApply: (s: Suggestion) => void;
   onFocus?: (c: Conflict) => void;
@@ -20,6 +23,21 @@ type ItemProps = {
 
 export function ConflictItem(props: ItemProps) {
   const c = props.conflict;
+  const [explanation, setExplanation] = useState<string | null>(null);
+  const [explaining, setExplaining] = useState(false);
+
+  async function explain() {
+    setExplaining(true);
+    try {
+      const result = await callApi<{ text: string }>("/api/ai/explain", "POST", { month: props.explainMonth, conflictId: c.id });
+      setExplanation(result.text);
+    } catch (err) {
+      setExplanation(err instanceof Error ? err.message : "Could not explain this conflict.");
+    } finally {
+      setExplaining(false);
+    }
+  }
+
   return (
     <li className="rounded-md border border-gray-200 bg-white p-2.5 text-sm">
       <div className="mb-1 flex items-center gap-2">
@@ -36,6 +54,16 @@ export function ConflictItem(props: ItemProps) {
         )}
       </div>
       <p className="text-gray-800">{c.message}</p>
+      {props.explainMonth && explanation === null && (
+        <button onClick={explain} disabled={explaining} className="mt-1 text-xs font-medium text-purple-700 hover:underline disabled:opacity-50">
+          {explaining ? "Asking the AI..." : "✨ Explain (AI)"}
+        </button>
+      )}
+      {explanation !== null && (
+        <div className="mt-1 rounded bg-purple-50 p-2 text-xs text-gray-800">
+          <SimpleMarkdown text={explanation} />
+        </div>
+      )}
       {c.suggestions.length > 0 && (
         <ul className="mt-2 space-y-1">
           {c.suggestions.map((s, index) => (
@@ -61,6 +89,7 @@ export function ConflictItem(props: ItemProps) {
 
 type PanelProps = {
   conflicts: Conflict[];
+  explainMonth: string | null;
   busy: boolean;
   onApply: (s: Suggestion) => void;
   onFocus: (c: Conflict) => void;
@@ -98,7 +127,14 @@ export function ConflictPanel(props: PanelProps) {
       ) : (
         <ul className="max-h-[70vh] space-y-2 overflow-y-auto p-2">
           {visible.map((c) => (
-            <ConflictItem key={c.id} conflict={c} busy={props.busy} onApply={props.onApply} onFocus={props.onFocus} />
+            <ConflictItem
+              key={c.id}
+              conflict={c}
+              explainMonth={props.explainMonth}
+              busy={props.busy}
+              onApply={props.onApply}
+              onFocus={props.onFocus}
+            />
           ))}
         </ul>
       )}

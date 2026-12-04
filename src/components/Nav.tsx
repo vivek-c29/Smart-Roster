@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/changes", label: "Changes (what-if)" },
   { href: "/risk", label: "Risk" },
   { href: "/fairness", label: "Fairness" },
+  { href: "/copilot", label: "AI copilot" },
   { href: "/setup", label: "Setup" },
 ];
 

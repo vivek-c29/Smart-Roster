@@ -19,7 +19,7 @@ Tick boxes in `docs/plan.md` as work is finished.
 ## Stack
 
 Next.js 16 (App Router) + TypeScript, Tailwind, Prisma 7 ORM (`pg` driver adapter), Neon Postgres,
-Vercel hosting, Vitest for tests. Claude API for the optional AI copilot.
+Vercel hosting, Vitest for tests. Gemini API (Google AI Studio key) for the optional AI copilot.
 
 Version notes (these differ from older training data):
 - **Next.js 16:** read `AGENTS.md` and the guides in `node_modules/next/dist/docs/` before using an

@@ -22,6 +22,7 @@ type Props = {
   coverage: CoverageSummary;
   initialGroupBy: GroupBy;
   initialKey: string;
+  aiEnabled: boolean;
 };
 
 type Counts = { hard: number; soft: number; info: number };
@@ -166,13 +167,14 @@ export function RosterView(props: Props) {
           <CellPanel
             selection={selection}
             lookups={lookups}
+            explainMonth={props.aiEnabled ? props.month : null}
             busy={busy}
             onApply={handleApply}
             onEdit={handleEdit}
             onSelect={setSelection}
             onClose={() => setSelection(null)}
           />
-          <ConflictPanel conflicts={props.conflicts} busy={busy} onApply={handleApply} onFocus={focusConflict} />
+          <ConflictPanel conflicts={props.conflicts} explainMonth={props.aiEnabled ? props.month : null} busy={busy} onApply={handleApply} onFocus={focusConflict} />
         </aside>
       </div>
     </div>

@@ -7,7 +7,7 @@ Requirement IDs refer to `docs/requirements.md`.
 - [ ] GitHub account and empty repo
 - [ ] Vercel account linked to GitHub
 - [x] Neon project created, connection strings in `.env`
-- [ ] Anthropic API key (only needed for USP 4)
+- [x] Gemini API key (only needed for USP 4; switched from Claude because no Claude API credits)
 
 ## Phase 1: Skeleton and data (~1 h)
 - [x] Next.js 16 + TS + Tailwind + Prisma 7 + Vitest scaffold, `.env.example`, `.gitignore`
@@ -45,7 +45,7 @@ Requirement IDs refer to `docs/requirements.md`.
 - [x] USP 3 Risk report with cross-training suggestions (+ people risk: what breaks if X is away)
 - [x] USP 5 Sunday-off fairness and CSV export (fairness report found and fixed a rotation gap:
       Sunday-seekers with 0 Sundays on Jan 2027 went 3 → 1; HARD unchanged at 6)
-- [ ] USP 4 AI copilot and "Explain conflict" *(only if on schedule by about hour 9)*
+- [x] USP 4 AI copilot and "Explain conflict" (Gemini, read-only tools, Apply stays with the manager)
 
 **Cut order if behind:** USP 4 → USP 3 → USP 5. Never cut Phases 1–3, USP 1 or the deploy.
 

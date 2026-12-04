@@ -15,6 +15,7 @@ export type EditRequest = { employeeId: string; date: string; status: DayStatus;
 type Props = {
   selection: Selection;
   lookups: RosterLookups;
+  explainMonth: string | null;
   busy: boolean;
   onApply: (s: Suggestion) => void;
   onEdit: (edit: EditRequest) => void;
@@ -122,7 +123,7 @@ function EntryPanel(props: Props & { employeeId: string; date: string }) {
       {problems.length > 0 && (
         <ul className="space-y-2">
           {problems.map((c) => (
-            <ConflictItem key={c.id} conflict={c} busy={props.busy} onApply={props.onApply} />
+            <ConflictItem key={c.id} conflict={c} explainMonth={props.explainMonth} busy={props.busy} onApply={props.onApply} />
           ))}
         </ul>
       )}
@@ -250,7 +251,7 @@ function CoveragePanel(props: Props & { brandProcessId: string; date: string }) 
       {problems.length > 0 && (
         <ul className="space-y-2">
           {problems.map((c) => (
-            <ConflictItem key={c.id} conflict={c} busy={props.busy} onApply={props.onApply} />
+            <ConflictItem key={c.id} conflict={c} explainMonth={props.explainMonth} busy={props.busy} onApply={props.onApply} />
           ))}
         </ul>
       )}
