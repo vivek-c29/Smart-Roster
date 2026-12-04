@@ -57,7 +57,8 @@ recommendations · plan comparison · approval workflow · change notifications 
 
 ## Submission checklist
 - [ ] S1 Public deployed URL with realistic sample data
-- [ ] S2 GitHub repo: source, README, setup instructions, `.env.example`
+- [ ] S2 GitHub repo: source, README, setup instructions, `.env.example`.
+      **Switch the repo from Private to Public before submitting.**
 - [ ] S3 3–5 min demo video: generation, different brand schedules, conflict detection, handling a change
 - [ ] S4 Approach note (solution, architecture, key decisions)
 - [ ] S5 LinkedIn link (check it opens while logged out)
