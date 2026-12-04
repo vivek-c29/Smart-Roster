@@ -3,7 +3,8 @@
 //
 // Demo cases built in on purpose:
 // - Glowify (Riya): 365-day CS, sole agent, NO trained backup → unavoidable weekly-off gap (risk report HIGH)
-// - PetPals (Rohit): 365-day CS, prefers Sunday off, but his backup is off on Sundays → preference overridden
+// - PetPals (Rohit) and his backup Ishita both prefer Sunday off, but PetPals CS runs 365 days →
+//   they can't both be off on Sunday, so one preference is overridden (SOFT, with a reason)
 // - FitFuel: 3 employees on 3 different processes
 // - SnapKart: 2 employees SHARE CS, needs 2 on Mondays (CoverageOverride) + 1 on NDR
 // - Ananya covers 2 brands (AuraJewels + LittleSprout); her leave on 11-12 Jan creates gaps across brands

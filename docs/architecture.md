@@ -29,18 +29,23 @@ src/
   components/            RosterGrid, ConflictPanel, EntityTable, EntityForm, WhyPopover, ...
   lib/
     db.ts                Prisma client
-    load.ts              DB → engine input (EngineInput); engine output → DB
+    load.ts              DB → engine input (EngineInput); saved roster ↔ DB
     engine/              PURE: no Prisma/React imports
       types.ts           shared types
-      calendar.ts        required days and staff count per brand-process
-      availability.ts    leave, comp-off, holidays per employee per day
-      weeklyOff.ts       chooses weekly offs (coverage-aware, preference, fairness)
-      assign.ts          assigns tasks per day, fills gaps with backups
-      validate.ts        independent full check → Conflict[]
-      repair.ts          minimal re-plan after a change (what-if and apply)
+      dates.ts           "YYYY-MM-DD" helpers (UTC only)
+      context.ts         lookup tables built once per run, plus the Plan (entries keyed by employee+date)
+      calendar.ts        STEP 1: required staff per brand-process per day; month weeks
+      availability.ts    STEP 2: leave, comp-off, holidays per employee per day
+      weeklyOff.ts       STEP 3: chooses weekly offs (cost-based: coverage, preference, fairness)
+      assign.ts          STEP 4: assigns tasks per day, fills gaps with ranked backups
+      validate.ts        STEP 5: independent full check → Conflict[] with suggestions
+      repair.ts          change scope, minimal re-plan, what-if preview
       risk.ts            single-point-of-failure analysis
-      index.ts           generateRoster(), validateRoster(), previewChange()
-      __tests__/         scenario tests
+      index.ts           public API: generateRoster, validateRoster, editEntry, applySuggestion,
+                         previewChange, repairRoster, analyzeRisk
+      __tests__/         scenario tests (fixtures.ts + engine.test.ts)
+scripts/
+  check-roster.ts        dev check: run the engine on the real DB, optional --whatif
 ```
 
 ## Data model
@@ -75,13 +80,21 @@ Conflicts are **computed, not stored**. They are always derived fresh from the c
 ```ts
 type Conflict = {
   id: string; severity: "HARD" | "SOFT" | "INFO";
-  type: "COVERAGE_GAP" | "UNDERSTAFFED" | "OVERLOAD" | "WORKING_ON_LEAVE"
-      | "NO_WEEKLY_OFF" | "PREFERENCE_OVERRIDDEN" | "UNFAIR_SUNDAYS" | "HOLIDAY_WORKED";
+  type: "COVERAGE_GAP" | "UNDERSTAFFED" | "OVERLOAD" | "WORKING_ON_LEAVE" | "NOT_TRAINED"
+      | "NO_WEEKLY_OFF"                 // HARD
+      | "PREFERENCE_OVERRIDDEN"          // SOFT (one summary per employee)
+      | "HOLIDAY_WORKED" | "PENDING_LEAVE"; // INFO
   date?: string; brandProcessId?: string; employeeIds: string[];
   message: string;            // plain English
-  suggestions: Suggestion[];  // e.g. { kind: "ASSIGN_BACKUP", employeeId, score, why }
+  suggestions: Suggestion[];  // ASSIGN_BACKUP | MOVE_WEEKLY_OFF | TRAIN_BACKUP | MANAGER_DECISION
 };
 ```
+
+Suggestion rules: `ASSIGN_BACKUP` lists trained colleagues working that day with spare load.
+`MOVE_WEEKLY_OFF` is offered only if that colleague has another day that week they can be off
+**without creating a new gap** (otherwise it would just move the problem). `TRAIN_BACKUP` appears
+when fewer than 2 people are trained. `MANAGER_DECISION` appears when nobody can be assigned directly.
+Sunday fairness is handled inside the weekly-off cost, not reported as a conflict.
 
 ## Scheduling engine
 
@@ -91,20 +104,37 @@ type Conflict = {
    (not holiday OR openOnHolidays)`, and `needed = override ?? minStaff`.
 2. **Fixed unavailability.** Approved leave and comp-off → LEAVE / COMP_OFF. Holiday → HOLIDAY, unless a
    brand-process the employee is PRIMARY on is open that day (then WORK, and a comp-off credit is noted).
-3. **Weekly offs.** Most constrained employees go first (sole primaries on 7-day brand-processes).
-   For each week, score every candidate day:
-   `cost = 100 × uncovered required slots if this person is off (after counting available backups)
-         + 10 × (not a preferred day) + 3 × (Sunday offs already given, for fairness)`.
-   Pick the cheapest day and record the reason, e.g. *"Off on Tue: Sun is required for Glowify CS and
-   Tue has a trained backup (Aman)."*
+3. **Weekly offs.** Most constrained employees go first (sole primaries with no backup, then sole
+   primaries, then the rest). Week by week, every candidate day gets a cost:
+
+   | Term | Cost |
+   |---|---|
+   | each required slot left uncovered if this person is off (counting trained colleagues) | +100 |
+   | each own process that would need a backup | +5 |
+   | not a preferred day | +10 |
+   | per Sunday off already given this month (fairness) | +3 |
+   | per pod-mate already off that day (keep backups available) | +2 |
+   | none of their own processes run that day (natural day off) | −15 |
+   | repair only: it was already their off before the change (stability) | −20 |
+
+   The cheapest day wins (ties: preferred, then earlier). Because 100 dominates, coverage always beats
+   preference. The reason is recorded, e.g. *"Weekly off on Mon: a backup covers FitFuel · NDR that day.
+   Preferred Sun was not used: a Sun off would leave PetPals · CS uncovered."*
 4. **Task assignment.** For each date and required brand-process, working primaries are assigned.
    If below `needed`, backups are ranked (same pod, trained, working, under load, lowest load) and assigned.
 5. **Validate.** `validateRoster()` runs independently over the result and produces all conflicts with
    suggestions. Shortfalls that couldn't be filled become HARD `COVERAGE_GAP` / `UNDERSTAFFED` conflicts.
 
-**Repair (changes, F4):** a change (new leave, rule edit) re-plans only the affected employees' weeks and
-the affected dates, keeps locked entries, then re-validates. **What-if** runs the same repair on a copy
-and returns a before/after conflict diff without saving.
+**Repair (changes, F4):** `scopeOfChange(old, new)` diffs the two inputs (leaves, employees, rules,
+overrides, assignments, brands, holidays) to find the affected employees and dates, then adds colleagues
+who share a process with them (they may need to move their off to cover). `repairRoster` re-plans only
+those people in only those weeks, keeps locked entries, prefers each person's existing off (stability),
+re-assigns tasks for those days and re-validates. **What-if** (`previewChange`) runs the same repair on
+a copy and returns new/resolved conflicts and the changed days, without saving.
+
+**Manual edits:** `editEntry` sets one employee-day and locks it. It never moves other people
+automatically; the validator shows the impact and the suggestions offer one-click fixes
+(`applySuggestion`).
 
 ## USP design
 

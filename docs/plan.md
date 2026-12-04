@@ -20,10 +20,15 @@ Requirement IDs refer to `docs/requirements.md`.
 - [ ] First deploy to Vercel with the seeded Neon database (S1 de-risked)
 
 ## Phase 2: Engine (~2.5 h), the core of the grade
-- [ ] calendar, availability, weeklyOff, assign, validate (C1–C4, D1–D7)
-- [ ] Scenario tests: sole agent on a 365-day brand · one of three absent · leave on a required day ·
-      holiday on open vs closed process · preference overridden by coverage · overload detection
-- [ ] `repair` and `previewChange` (F1–F4)
+- [x] calendar, availability, weeklyOff, assign, validate (C1–C4, D1–D7)
+- [x] Scenario tests (18 passing): sole agent on a 365-day brand · one of three absent · two of three
+      absent · leave on a required day · holiday on open vs closed process · preference overridden by
+      coverage · overload / not-trained / no-rest after manual edit · one-click fix · determinism
+- [x] `repair` and `previewChange` (F1–F4), incl. moving a backup's off to cover and keeping locked edits
+- [x] `analyzeRisk` (USP 3 engine side), `editEntry`, `applySuggestion` (USP 2 engine side)
+- [x] `src/lib/load.ts` (DB ↔ engine) and `scripts/check-roster.ts`. On the real Jan 2027 data:
+      992 entries in ~0.3 s, 109 backup covers, 6 HARD conflicts (all genuine: Glowify Sundays,
+      LittleSprout during Ananya's leave)
 
 ## Phase 3: UI (~3 h)
 - [ ] Generic EntityTable/EntityForm → setup pages for all entities and rules (A4, B1–B4)
