@@ -39,6 +39,7 @@ npx prisma db seed         # load sample data (prisma/seed.ts)
 npm run build              # production build check
 npx tsx scripts/check-roster.ts 2027-01                       # engine on real DB data, summary
 npx tsx scripts/check-roster.ts 2027-01 --whatif A05 2027-01-13  # what-if: employee A05 sick that day
+npx tsx scripts/preview-roster.ts 2027-01                     # visual check → out/roster-preview.html
 ```
 
 ## Golden rules
