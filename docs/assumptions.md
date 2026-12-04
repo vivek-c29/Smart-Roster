@@ -1,0 +1,56 @@
+# Assumptions
+
+The brief says not all information is given and asks us to state our assumptions. Each one below is
+**configurable in the app** unless marked fixed. This file is copied into the README.
+
+## Working pattern
+1. **6-day week.** Each employee gets 1 weekly off per Monday–Sunday week.
+   *Partial weeks at month edges:* a week gets a weekly off in this month only if 4 or more of its days
+   fall in the month. Otherwise the neighbouring month's roster handles it.
+2. **One general shift per day.** We don't model shift times. A day is "working" or "off".
+3. **Daily load limit.** A working employee can cover several brand-processes on the same day, up to
+   `maxDailyLoad` (default 3, set per employee). This stops the engine solving every gap by overloading one person.
+4. **"Overlapping responsibilities / incompatible shifts"**, in a model without shift times, means:
+   working more brand-processes than the load limit, or being rostered on a day with approved leave.
+
+## Calendars and holidays
+5. **Operating calendar per brand-process:** which weekdays it runs, and whether it runs on public
+   holidays. The three presets from the brief map onto this:
+   - 365-day: all weekdays, open on holidays
+   - Holidays off: all weekdays, closed on holidays
+   - Sundays and holidays off: Mon–Sat, closed on holidays
+   Custom weekday sets are allowed.
+6. **Public holidays** are one company-wide list (sample Indian holidays), editable. An employee is
+   off on a holiday unless one of their brand-processes is open that day and needs them.
+7. **Comp-off:** working on a public holiday earns 1 comp-off credit, valid for 30 days. Credits are
+   counted from the roster and shown in the employee view. Using one is recorded as an approved
+   leave of type comp-off. Comp-offs earned before the first roster in the system (e.g. in December)
+   are entered directly as approved comp-off leave.
+
+## Staffing and backups
+8. **Assignments have a role.** `PRIMARY` means the employee normally handles that brand-process.
+   `BACKUP` means they are trained to cover it when needed.
+9. **Backup rules:** a backup must hold a `BACKUP` (or `PRIMARY`) assignment on that brand-process,
+   should be in the same pod as the brand, must be working that day and must be under their load limit.
+   Ties go to the lowest load that day, then the fewest backup covers so far this month.
+10. **Pod leads** are regular employees with an `isPodLead` flag. They may hold assignments and act as
+    backups, and they appear first in their pod's view.
+
+## Priorities
+11. **HARD constraints** (never broken silently): minimum coverage on required days, approved leave and
+    comp-offs, the load limit, one weekly off per week.
+    **SOFT constraints** (broken only with a recorded reason): preferred weekly-off day, fair spread of
+    Sunday offs.
+    Coverage beats preference. Example: the sole employee of a 365-day brand who prefers Sundays off
+    gets another day off, and the roster explains why.
+12. **When HARD constraints conflict** (e.g. a single-resource 365-day brand with no trained backup:
+    coverage and the weekly off can't both hold), the engine keeps the weekly off, flags the coverage
+    gap as a HARD conflict and suggests fixes (assign a backup, move the off, approve overtime).
+    The manager decides. The engine does not make people work 7 days.
+
+## Data and scope
+13. Single company and timezone. Dates are calendar dates with no time component.
+14. No login or roles in the core build. Anyone with the URL acts as the operations manager.
+    The approval workflow is out of scope unless time allows.
+15. All names, brands and holidays in the sample data are fictional.
+16. The demo month is **January 2027** (includes Republic Day, 26 Jan, to show holiday handling).

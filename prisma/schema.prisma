@@ -1,0 +1,190 @@
+// Data model for the Smart Roster Management System.
+// Read top to bottom: who works here (Pod, Employee), what clients need (Brand, Process,
+// BrandProcess, CoverageOverride), who covers what (Assignment), when people are away
+// (Holiday, Leave), and the generated plan (Roster, RosterEntry, RosterTask).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- People ----------
+
+// A small team of employees managed by one pod lead (the employee with isPodLead = true).
+model Pod {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  employees Employee[]
+  brands    Brand[]
+}
+
+model Employee {
+  id               String  @id @default(cuid())
+  code             String  @unique // short readable id, e.g. "A02"
+  name             String
+  podId            String
+  pod              Pod     @relation(fields: [podId], references: [id])
+  isPodLead        Boolean @default(false)
+  maxDailyLoad     Int     @default(3) // max brand-processes covered in one day
+  preferredOffDays Int[] // weekdays, 0 = Sunday ... 6 = Saturday (a SOFT preference)
+  active           Boolean @default(true)
+
+  assignments   Assignment[]
+  leaves        Leave[]
+  rosterEntries RosterEntry[]
+}
+
+// ---------- Clients and their needs ----------
+
+// A type of work, e.g. CS (Customer Support), ACC, NDR, RET, COD.
+model Process {
+  id             String         @id @default(cuid())
+  code           String         @unique
+  name           String
+  brandProcesses BrandProcess[]
+}
+
+// A client brand. Each brand is owned by one pod.
+model Brand {
+  id        String         @id @default(cuid())
+  name      String         @unique
+  podId     String
+  pod       Pod            @relation(fields: [podId], references: [id])
+  active    Boolean        @default(true)
+  processes BrandProcess[]
+}
+
+// One process run for one brand, with its own operating calendar and staffing need.
+// This is the unit that needs "coverage".
+model BrandProcess {
+  id                String  @id @default(cuid())
+  brandId           String
+  brand             Brand   @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  processId         String
+  process           Process @relation(fields: [processId], references: [id])
+  operatingWeekdays Int[] // weekdays it runs, 0 = Sunday ... 6 = Saturday
+  openOnHolidays    Boolean @default(false)
+  minStaff          Int     @default(1)
+
+  overrides   CoverageOverride[]
+  assignments Assignment[]
+  tasks       RosterTask[]
+
+  @@unique([brandId, processId])
+}
+
+// A different minimum staff on a specific date OR on every occurrence of a weekday.
+model CoverageOverride {
+  id             String       @id @default(cuid())
+  brandProcessId String
+  brandProcess   BrandProcess @relation(fields: [brandProcessId], references: [id], onDelete: Cascade)
+  date           String? // "YYYY-MM-DD" (wins over weekday)
+  weekday        Int? // 0-6
+  minStaff       Int
+  note           String?
+}
+
+// ---------- Who covers what ----------
+
+enum AssignmentRole {
+  PRIMARY // normally handles this brand-process
+  BACKUP // trained to cover it when needed
+}
+
+model Assignment {
+  id             String         @id @default(cuid())
+  employeeId     String
+  employee       Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  brandProcessId String
+  brandProcess   BrandProcess   @relation(fields: [brandProcessId], references: [id], onDelete: Cascade)
+  role           AssignmentRole
+
+  @@unique([employeeId, brandProcessId])
+}
+
+// ---------- Time away ----------
+
+model Holiday {
+  id   String @id @default(cuid())
+  date String @unique // "YYYY-MM-DD"
+  name String
+}
+
+enum LeaveType {
+  PLANNED
+  SICK
+  COMP_OFF // an approved comp-off day
+}
+
+enum LeaveStatus {
+  APPROVED
+  PENDING
+  REJECTED
+}
+
+model Leave {
+  id         String      @id @default(cuid())
+  employeeId String
+  employee   Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  startDate  String // "YYYY-MM-DD", inclusive
+  endDate    String // "YYYY-MM-DD", inclusive
+  type       LeaveType
+  status     LeaveStatus @default(APPROVED)
+  note       String?
+}
+
+// ---------- The generated plan ----------
+
+enum RosterStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum DayStatus {
+  WORK
+  WEEKLY_OFF
+  LEAVE
+  HOLIDAY
+  COMP_OFF
+}
+
+// One roster per month. Regenerating bumps the version.
+model Roster {
+  id        String        @id @default(cuid())
+  month     String        @unique // "YYYY-MM"
+  status    RosterStatus  @default(DRAFT)
+  version   Int           @default(1)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  entries   RosterEntry[]
+}
+
+// What one employee does on one day, and WHY (explainable roster).
+model RosterEntry {
+  id         String       @id @default(cuid())
+  rosterId   String
+  roster     Roster       @relation(fields: [rosterId], references: [id], onDelete: Cascade)
+  employeeId String
+  employee   Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date       String // "YYYY-MM-DD"
+  status     DayStatus
+  reason     String
+  locked     Boolean      @default(false) // set by a manual edit; repair will not change it
+  tasks      RosterTask[]
+
+  @@unique([rosterId, employeeId, date])
+}
+
+// A brand-process an employee covers on a working day.
+model RosterTask {
+  id             String       @id @default(cuid())
+  entryId        String
+  entry          RosterEntry  @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  brandProcessId String
+  brandProcess   BrandProcess @relation(fields: [brandProcessId], references: [id], onDelete: Cascade)
+  isBackupCover  Boolean      @default(false)
+}

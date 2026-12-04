@@ -30,8 +30,15 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files (secrets) - the example file is committed
 .env*
+!.env.example
+
+# private documents (the company's brief and personal notes) - never publish
+*.pdf
+
+# generated Prisma client (rebuilt by `prisma generate`)
+/src/generated/prisma
 
 # vercel
 .vercel

@@ -1,0 +1,57 @@
+# Build Plan (1 day)
+
+Rules: engine before UI · deploy in the first hour · cut extras, never requirements.
+Requirement IDs refer to `docs/requirements.md`.
+
+## Phase 0: Setup (owner, ~30 min)
+- [ ] GitHub account and empty repo
+- [ ] Vercel account linked to GitHub
+- [x] Neon project created, connection strings in `.env`
+- [ ] Anthropic API key (only needed for USP 4)
+
+## Phase 1: Skeleton and data (~1 h)
+- [x] Next.js 16 + TS + Tailwind + Prisma 7 + Vitest scaffold, `.env.example`, `.gitignore`
+      (shadcn deferred to Phase 3, added only if needed)
+- [x] `schema.prisma` per `docs/architecture.md`, initial migration applied to Neon
+- [x] `seed.ts`: 32 employees, 4 pods, 22 brands (18 single = 82%), mixed calendars, 2027 holidays,
+      January leaves, demo cases (Glowify sole 365-day agent with no backup, FitFuel 3-person,
+      SnapKart shared CS with a Monday override, Ananya across 2 brands)
+- [x] Production build passes and the home page reads live DB counts
+- [ ] First deploy to Vercel with the seeded Neon database (S1 de-risked)
+
+## Phase 2: Engine (~2.5 h), the core of the grade
+- [ ] calendar, availability, weeklyOff, assign, validate (C1–C4, D1–D7)
+- [ ] Scenario tests: sole agent on a 365-day brand · one of three absent · leave on a required day ·
+      holiday on open vs closed process · preference overridden by coverage · overload detection
+- [ ] `repair` and `previewChange` (F1–F4)
+
+## Phase 3: UI (~3 h)
+- [ ] Generic EntityTable/EntityForm → setup pages for all entities and rules (A4, B1–B4)
+- [ ] Dashboard: month picker, Generate, coverage health, conflict summary
+- [ ] RosterGrid with Group-by: company/pod/brand/process/employee (E1–E6), coverage row per brand-process
+- [ ] Cell edit → validate → conflict panel updates (E7)
+- [ ] Change flow: add leave → gaps shown → ranked backups → apply (F1–F3)
+
+## Phase 4: USPs (~2–3 h, in this order)
+- [ ] USP 1 Explainable cells ("why" popover)
+- [ ] USP 2 What-if preview and one-click fix
+- [ ] USP 3 Risk report with cross-training suggestions
+- [ ] USP 5 Sunday-off fairness and CSV export
+- [ ] USP 4 AI copilot and "Explain conflict" *(only if on schedule by about hour 9)*
+
+**Cut order if behind:** USP 4 → USP 3 → USP 5. Never cut Phases 1–3, USP 1 or the deploy.
+
+## Phase 5: Ship (~2 h)
+- [ ] Final deploy and smoke test on the live URL (fresh browser)
+- [ ] README: overview, setup, assumptions (from `docs/assumptions.md`), architecture, "Tell us how you think" (S6)
+- [ ] Approach note (S4)
+- [ ] Engine walkthrough with the owner, then interview Q&A prep
+- [ ] Demo script → owner records a 3–5 min video (S3)
+- [ ] Email sent (S5, S7)
+
+## Demo script outline (for S3)
+1. Problem in 20 s → setup data (pods, brands, rules) → Generate January 2027
+2. Different brand schedules: a 365-day CS vs a Sundays-off ACC in the same brand; Republic Day handling
+3. Conflicts: a sole-agent gap with its explanation and suggested backup
+4. A change: mark someone on leave → what-if diff → apply backup → validated
+5. USPs: "why" popover, risk report, AI copilot (if built)
