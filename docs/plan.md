@@ -48,6 +48,23 @@ Requirement IDs refer to `docs/requirements.md`.
 
 **Cut order if behind:** USP 4 → USP 3 → USP 5. Never cut Phases 1–3, USP 1 or the deploy.
 
+## Phase 4b: Hardening (optional, ~1.5–2 h). Start ONLY after Phases 1–4 are done
+Found in the engine review (benchmark and details in `docs/architecture.md` → "Performance and known
+limitations"). Not required by the brief. If there is no time, skip it and describe both items as
+future work in README answers 7 and 8 instead.
+- [ ] H1 **Speed: build lookups once instead of scanning everyone** (~1 h). Index "who covers
+      brand-process X on date Y", leaves by employee, overrides by brand-process and employees by pod,
+      then use them in `validate.ts` (coverage check), `assign.ts` (`countCovering`), `weeklyOff.ts`
+      (pod crowding), `context.ts` (`approvedLeaveOn`) and `calendar.ts` (`requiredStaff`).
+      Pure refactor: same output. All tests must still pass, plus a test that the output is identical
+      before and after. Target: 1,000 employees in under 1 s (now about 35 s, projected).
+- [ ] H2 **Rule: max consecutive working days** (~30–45 min). Today, an off on Monday one week and
+      Sunday the next means 12 days in a row. Add a configurable limit (default 6) as a cost in
+      `weeklyOff.ts` and a HARD check in `validate.ts`, and update `docs/assumptions.md` (#1) to say
+      it is now enforced. Add a test.
+- [ ] H3 Re-run the benchmark (synthetic 32 / 100 / 200 / 400 / 1,000 employees) and put the
+      before/after table in the README (answer 7).
+
 ## Phase 5: Ship (~2 h)
 - [ ] Final deploy and smoke test on the live URL (fresh browser)
 - [ ] README: overview, setup, assumptions (from `docs/assumptions.md`), architecture, "Tell us how you think" (S6)

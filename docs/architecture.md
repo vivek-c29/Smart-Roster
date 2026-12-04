@@ -171,3 +171,71 @@ automatically; the validator shows the impact and the suggestions offer one-clic
 4. **AI copilot (if time).** Natural language → Claude with tools (`previewLeave`, `explainConflict`) →
    reuses the what-if engine. The AI never edits data directly. A human clicks Apply.
 5. **Fairness and export.** Sunday-off balancing (in the weekly-off cost) and roster CSV download.
+
+## Performance and known limitations
+
+From a senior review of the engine on 2026-12-04. The planned fixes are tracked in `docs/plan.md`,
+Phase 4b. Useful for README answers 7 ("team doubled?") and 8 ("one more week?").
+
+### Benchmark (before Phase 4b)
+
+Synthetic companies shaped like the seed data (pods of 8, ~80% single-resource brands), one month:
+
+| Employees | Brand-processes | Generate + validate | Validate alone | What-if (one sick day) | Days changed by what-if |
+|---|---|---|---|---|---|
+| 32 | 48 | 0.5 s | 0.07 s | 0.2 s | 2 |
+| 100 | 152 | 1.4 s | 0.3 s | 0.5 s | 2 |
+| 200 | 300 | 1.5 s | 1.1 s | 2.4 s | 2 |
+| 400 | 600 | 5.5 s | 3.1 s | 6.7 s | 2 |
+| 1,000 | ~1,500 | ~35 s (projected) | n/a | ~40 s (projected) | n/a |
+
+- **Repair scales well:** a sick day changes only the affected days (2) at every size.
+- **Raw speed doesn't:** doubling the company makes it about 3–4× slower (quadratic growth). It's fine
+  for this brief (32 people, and 64 if doubled), but slow beyond a few hundred.
+
+### Why it's slow (fix = Phase 4b H1)
+
+For readability, several places loop over *everyone* instead of using a lookup table built once:
+
+| Where | What it scans | Cost |
+|---|---|---|
+| `validate.ts` coverage check | all employees, for every brand-process × day | biggest (≈ 7.4M checks at 400 people) |
+| `assign.ts` `countCovering` | all employees, for every brand-process × day | large |
+| `weeklyOff.ts` pod crowding | the whole company, to find pod-mates | grows with company² |
+| `context.ts` `approvedLeaveOn` | every leave, for every employee-day | grows with leaves × days |
+| `calendar.ts` `requiredStaff` | every override, on every call | grows with overrides |
+
+`coverage.ts` already uses the right pattern (index "brand-process|date → coverers" once).
+
+### Algorithm limits (honest trade-offs)
+
+1. **Greedy, not optimal.** Weekly offs are decided one person at a time (hardest first) and never
+   revisited. That's fast and explainable, but it can miss a solution that needs a chain of swaps
+   (A moves so B can move so C can cover). A reported gap is real for the roster produced, but it isn't
+   proof that no better roster exists.
+2. **Weekly-off scoring ignores load limits.** It assumes a backup has spare capacity. The validator
+   still catches any overload or gap, but the generator could have chosen a better day.
+3. **No maximum consecutive working days** (fix = Phase 4b H2). One off per Mon–Sun week allows up to
+   12 days in a row (Monday off, then Sunday off the next week).
+4. **One shift per day.** No hours, timings or night shifts (assumption 2).
+5. **Repair looks one step out.** It includes colleagues who share a process with an affected person,
+   but not colleagues of colleagues.
+6. **Data layer.** Each save rewrites the whole month. Two managers editing at the same time means
+   the last save wins (no version check yet).
+
+### What already scales (keep as is)
+
+- **The validator is independent of the generator.** Every HARD rule is re-checked whatever produced
+  the roster.
+- **The engine is pure** (no DB, no React), so it's deterministic, testable and swappable.
+- **Every decision has a reason.** Repairs are minimal and keep manual (locked) edits.
+- **The problem splits by pod naturally** (backups come from the same pod), so pods could be planned
+  separately or in parallel.
+
+### Path to scale
+
+| Size | What's needed |
+|---|---|
+| Up to ~150 people | Works as is |
+| Up to a few thousand | Phase 4b H1 (lookup tables). Same logic, same output. |
+| 10,000+, shifts, complex labour rules | Replace only the **generator** (steps 3–4) with a constraint solver such as Google OR-Tools CP-SAT for optimal rosters. Keep the validator, repair, reasons and UI unchanged, which is what the pure-engine design allows. |

@@ -7,6 +7,9 @@ The brief says not all information is given and asks us to state our assumptions
 1. **6-day week.** Each employee gets 1 weekly off per Monday–Sunday week.
    *Partial weeks at month edges:* a week gets a weekly off in this month only if 4 or more of its days
    fall in the month. Otherwise the neighbouring month's roster handles it.
+   *Not yet enforced:* a maximum number of consecutive working days. Today, an off on Monday one week
+   and Sunday the next allows 12 days in a row. Planned in `docs/plan.md` Phase 4b (H2). Update this
+   note if it gets built.
 2. **One general shift per day.** We don't model shift times. A day is "working" or "off".
 3. **Daily load limit.** A working employee can cover several brand-processes on the same day, up to
    `maxDailyLoad` (default 3, set per employee). This stops the engine solving every gap by overloading one person.
