@@ -4,11 +4,13 @@
 //
 // HARD (must hold): coverage, staffing minimum, load limit, leave, training, one rest day a week.
 // SOFT (preference): preferred weekly-off day.
-// INFO (worth knowing): holiday worked (comp-off earned), pending leave requests.
+// INFO (worth knowing): holiday worked (comp-off earned), pending leave requests,
+//      comp-offs earned last month and not taken yet.
 import { formatDay, dayName, monthDates, weekdayOf } from "./dates";
 import { monthWeeks, requiredStaff } from "./calendar";
 import { statusWords } from "./assign";
 import { scoreDayOff } from "./weeklyOff";
+import { checkCarriedCompOffs, previousEntriesInWeek, weekNeedsOff } from "./continuity";
 import {
   approvedLeaveOn,
   bpLabel,
@@ -33,6 +35,7 @@ export function validateRoster(input: EngineInput, entries: RosterEntry[]): Conf
   checkWeeklyRest(ctx, plan, conflicts);
   checkPreferences(ctx, plan, conflicts);
   checkPendingLeaves(ctx, plan, dates, conflicts);
+  checkCarriedCompOffs(ctx, plan, conflicts);
 
   return sortConflicts(conflicts);
 }
@@ -271,12 +274,17 @@ function checkEntries(ctx: EngineContext, plan: Plan, dates: DateStr[], out: Con
 
 function checkWeeklyRest(ctx: EngineContext, plan: Plan, out: Conflict[]): void {
   for (const week of monthWeeks(ctx.input.month)) {
-    if (!week.getsWeeklyOff) continue;
     for (const employee of ctx.employees) {
+      // Split weeks: the previous month's saved roster decides who owes the off (continuity.ts).
+      if (!weekNeedsOff(ctx, employee.id, week)) continue;
       let hasRest = false;
       for (const date of week.days) {
         const entry = plan[planKey(employee.id, date)];
         if (entry && entry.status !== "WORK") hasRest = true;
+      }
+      // A leave or holiday at the end of last month also counts as rest for this week.
+      for (const entry of previousEntriesInWeek(ctx.input, employee.id, week)) {
+        if (entry.status !== "WORK") hasRest = true;
       }
       if (hasRest) continue;
       out.push({

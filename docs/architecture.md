@@ -42,8 +42,10 @@ src/
                          day view), ConflictPanel (live list + one-click fixes), EmployeeCalendar
   lib/
     db.ts                Prisma client
-    load.ts              DB -> engine input (EngineInput); saved roster <-> DB
-    roster-service.ts    getRosterState (load + validate + coverage), applyWithRepair (change + repair)
+    load.ts              DB -> engine input (EngineInput, incl. last month's final 31 days); saved roster <-> DB
+    roster-service.ts    getRosterState (load + validate + coverage), applyWithRepair (change + repair),
+                         saveAndRepairNextMonth
+    month.ts             default month for pages (from today + saved rosters), next/previous month
     setup-config.ts      field and column definitions for every setup entity (client-safe)
     setup-server.ts      setup rows, input checks and Prisma writes per entity
     roster-view.ts       grid lookups and Group-by sections (client-safe)
@@ -62,6 +64,7 @@ src/
       assign.ts          STEP 4: assigns tasks per day, fills gaps with ranked backups
       validate.ts        STEP 5: independent full check -> Conflict[] with suggestions
       repair.ts          change scope, minimal re-plan, what-if preview
+      continuity.ts      cross-month: split-week weekly off and comp-offs carried from last month
       risk.ts            single-point-of-failure analysis (per brand-process) + employeeImpact (per person)
       coverage.ts        needed vs covered per brand-process per day (dashboard + grid)
       fairness.ts        fairness report per employee (USP 5)
@@ -167,6 +170,21 @@ load is how the engine sees what changed. Applying a leave from the Changes page
 `TRAIN_BACKUP` one-click fix use the same path. **Generate** always rebuilds the month from scratch
 (manual edits for that month are replaced, after a confirmation).
 
+**Cross-month continuity:** `loadEngineInput` also loads the saved roster for the 31 days before the
+month (`previousEntries`). `continuity.ts` uses it for two things:
+- *Split first week* (e.g. Mon 26 Apr – Sun 2 May): if last month already gave the person a weekly off in
+  that week, this month gives none; if it gave none, this month must give one even in 1–3 days. With no
+  saved previous month it falls back to the 4-day rule. `weekNeedsOff()` is shared by the generator and
+  the validator, so they always agree; the validator also counts a leave/holiday at the end of last month
+  as that week's rest.
+- *Comp-offs carried over:* holidays worked last month with no comp-off taken yet → INFO
+  `COMP_OFF_CARRIED` with the expiry date.
+
+Months depend on each other only in one direction (each month looks back). So after Generate, a manual
+edit or a one-click fix on month M, `saveAndRepairNextMonth()` saves M and repairs month M+1 if it is saved
+(`scopeOfChange` notices when M's split-week off changed). `applyWithRepair` walks saved months in date
+order, so a repaired month is saved before the next one looks back at it.
+
 **Manual edits:** `editEntry` sets one employee-day and locks it. It never moves other people
 automatically; the validator shows the impact and the suggestions offer one-click fixes
 (`applySuggestion`).
@@ -188,7 +206,7 @@ automatically; the validator shows the impact and the suggestions offer one-clic
    returns a proposal card; only the manager's Apply click saves it (via `/api/changes/apply`). The AI never
    writes data. Tool results carry weekday names so the model never calculates dates. "Explain (AI)" on any
    conflict sends the conflict plus that day's facts and asks for cause, fixes with trade-offs and a
-   recommendation. Model: `GEMINI_MODEL` or `gemini-2.5-flash`, falling back to `gemini-flash-lite-latest`
+   recommendation. Model: `GEMINI_MODEL` or `gemini-3.5-flash-lite`, falling back to `gemini-flash-lite-latest`
    when busy (HTTP 503/429). Without `GEMINI_API_KEY` the AI buttons are hidden and the routes return 503.
 5. **Fairness and export.** Sunday-off balancing (weekly-off cost + the "fewest Sundays chooses first"
    order). `fairnessReport()` (engine) feeds `/fairness`: Sunday/weekend offs, preferred days honoured,
@@ -240,7 +258,9 @@ For readability, several places loop over *everyone* instead of using a lookup t
 2. **Weekly-off scoring ignores load limits.** It assumes a backup has spare capacity. The validator
    still catches any overload or gap, but the generator could have chosen a better day.
 3. **No maximum consecutive working days** (fix = Phase 4b H2). One off per Mon–Sun week allows up to
-   12 days in a row (Monday off, then Sunday off the next week).
+   12 days in a row (Monday off, then Sunday off the next week), also across a month boundary.
+   Split weeks themselves are handled (cross-month continuity), but a streak is not checked yet.
+   Sunday fairness is counted per month, not across months.
 4. **One shift per day.** No hours, timings or night shifts (assumption 2).
 5. **Repair looks one step out.** It includes colleagues who share a process with an affected person,
    but not colleagues of colleagues.

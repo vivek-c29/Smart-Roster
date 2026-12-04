@@ -4,9 +4,9 @@
 import type { NextRequest } from "next/server";
 import { UserError, checkMonth, errorResponse, ok, readBody } from "@/lib/api";
 import { prisma } from "@/lib/db";
-import { loadEngineInput, loadRosterEntries, saveRoster } from "@/lib/load";
+import { loadEngineInput, loadRosterEntries } from "@/lib/load";
 import { applySuggestion, type Suggestion } from "@/lib/engine";
-import { applyWithRepair, summarizeConflicts } from "@/lib/roster-service";
+import { applyWithRepair, saveAndRepairNextMonth, summarizeConflicts } from "@/lib/roster-service";
 
 export async function POST(request: NextRequest) {
   try {
@@ -38,8 +38,8 @@ export async function POST(request: NextRequest) {
     if (!entries) throw new UserError("Generate this month's roster first.");
 
     const result = applySuggestion(input, entries, suggestion);
-    await saveRoster(month, result.entries);
-    return ok(summarizeConflicts(result.conflicts));
+    const repairs = await saveAndRepairNextMonth(month, result.entries); // next month looks back at this one
+    return ok({ ...summarizeConflicts(result.conflicts), repairs });
   } catch (err) {
     return errorResponse(err);
   }

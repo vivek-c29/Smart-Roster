@@ -15,6 +15,7 @@
 // with the fewest Sunday offs so far first (fairness), then the harder-to-schedule person.
 import { dayName, formatDay, weekdayOf } from "./dates";
 import { primaryDutiesOn, requiredStaff, type Week } from "./calendar";
+import { startsLastMonth, weekNeedsOff } from "./continuity";
 import {
   bpLabel,
   isWorking,
@@ -142,7 +143,8 @@ export function pickWeeklyOff(
   allDates: DateStr[],
   previousOffs?: Set<string>,
 ): void {
-  if (!week.getsWeeklyOff) return;
+  // Does this month owe them an off in this week? (Split weeks: see continuity.ts.)
+  if (!weekNeedsOff(ctx, employee.id, week)) return;
 
   const candidates: DateStr[] = [];
   for (const date of week.days) {
@@ -178,6 +180,10 @@ export function pickWeeklyOff(
   const hadPreviousOff = previousOffs !== undefined && week.days.some((d) => previousOffs.has(planKey(employee.id, d)));
   if (hadPreviousOff && !keptPrevious) {
     entry.reason = `Weekly off moved here after a roster change. ${entry.reason}`;
+  }
+  // A short split week normally gets no off; say why this one does.
+  if (startsLastMonth(week) && !week.getsWeeklyOff) {
+    entry.reason = `${entry.reason} Last month's roster gave no weekly off in this week, so it is given here.`;
   }
 }
 

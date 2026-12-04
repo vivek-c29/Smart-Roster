@@ -293,6 +293,16 @@ const HOLIDAYS = [
   { date: "2027-10-02", name: "Gandhi Jayanti" },
   { date: "2027-10-29", name: "Diwali" },
   { date: "2027-12-25", name: "Christmas" },
+  // 2028, so a manager can plan into next year without adding holidays first.
+  // Holi and Diwali follow the lunar calendar: these dates are approximate, edit them in Setup.
+  { date: "2028-01-01", name: "New Year's Day" },
+  { date: "2028-01-15", name: "Makar Sankranti" },
+  { date: "2028-01-26", name: "Republic Day" },
+  { date: "2028-03-11", name: "Holi" },
+  { date: "2028-08-15", name: "Independence Day" },
+  { date: "2028-10-02", name: "Gandhi Jayanti" },
+  { date: "2028-10-17", name: "Diwali" },
+  { date: "2028-12-25", name: "Christmas" },
 ];
 
 // ---------- Leaves for the demo month (January 2027) ----------

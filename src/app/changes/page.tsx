@@ -5,12 +5,13 @@ import { prisma } from "@/lib/db";
 import { makeLabels, prettyMonth } from "@/lib/labels";
 import { MonthPicker } from "@/components/MonthPicker";
 import { ChangeFlow } from "@/components/ChangeFlow";
+import { pickMonth } from "@/lib/month";
 
 export const dynamic = "force-dynamic";
 
 export default async function ChangesPage(props: PageProps<"/changes">) {
   const params = await props.searchParams;
-  const month = typeof params.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month) ? params.month : "2027-01";
+  const month = await pickMonth(params.month);
 
   const [input, roster] = await Promise.all([
     loadEngineInput(month),

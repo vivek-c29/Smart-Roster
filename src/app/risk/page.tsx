@@ -5,12 +5,14 @@ import { loadEngineInput } from "@/lib/load";
 import { analyzeRisk, employeeImpact } from "@/lib/engine";
 import { makeLabels } from "@/lib/labels";
 import { RiskView } from "@/components/RiskView";
+import { currentMonth } from "@/lib/month";
 
 export const dynamic = "force-dynamic";
 
 export default async function RiskPage() {
-  // Risk depends on assignments and rules, not on dates; any month gives the same answer.
-  const input = await loadEngineInput("2027-01");
+  // Risk depends on assignments and rules, not on dates, so any month gives the same answer.
+  // We load the current month only because loadEngineInput needs one.
+  const input = await loadEngineInput(currentMonth());
   const risks = analyzeRisk(input);
   const impacts = employeeImpact(input);
   const labels = makeLabels(input);

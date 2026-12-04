@@ -5,12 +5,13 @@ import { fairnessReport } from "@/lib/engine";
 import { WEEKDAY_NAMES, makeLabels, prettyMonth } from "@/lib/labels";
 import { MonthPicker } from "@/components/MonthPicker";
 import { Card } from "@/components/ui";
+import { pickMonth } from "@/lib/month";
 
 export const dynamic = "force-dynamic";
 
 export default async function FairnessPage(props: PageProps<"/fairness">) {
   const params = await props.searchParams;
-  const month = typeof params.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month) ? params.month : "2027-01";
+  const month = await pickMonth(params.month);
   const state = await getRosterState(month);
   const labels = makeLabels(state.input);
 

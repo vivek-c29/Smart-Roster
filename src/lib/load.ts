@@ -3,10 +3,16 @@
 //   loadRosterEntries(month) - read a saved roster (DB rows -> RosterEntry[])
 //   saveRoster(month, entries) - write a roster (RosterEntry[] -> DB rows)
 import { prisma } from "./db";
+import { addDays } from "./engine/dates";
 import type { EngineInput, MonthStr, RosterEntry } from "./engine/types";
 
 export async function loadEngineInput(month: MonthStr): Promise<EngineInput> {
-  const [pods, employees, processes, brands, brandProcesses, overrides, assignments, holidays, leaves] =
+  // The 31 days before this month, so the engine can see how last month ended
+  // (split weeks and comp-offs, see engine/continuity.ts).
+  const monthStart = `${month}-01`;
+  const lookBackStart = addDays(monthStart, -31);
+
+  const [pods, employees, processes, brands, brandProcesses, overrides, assignments, holidays, leaves, previousRows] =
     await Promise.all([
       prisma.pod.findMany({ orderBy: { name: "asc" } }),
       prisma.employee.findMany({ orderBy: { code: "asc" } }),
@@ -17,6 +23,11 @@ export async function loadEngineInput(month: MonthStr): Promise<EngineInput> {
       prisma.assignment.findMany(),
       prisma.holiday.findMany({ orderBy: { date: "asc" } }),
       prisma.leave.findMany({ orderBy: { startDate: "asc" } }),
+      prisma.rosterEntry.findMany({
+        where: { date: { gte: lookBackStart, lt: monthStart } },
+        include: { tasks: true },
+        orderBy: { date: "asc" },
+      }),
     ]);
 
   return {
@@ -64,6 +75,26 @@ export async function loadEngineInput(month: MonthStr): Promise<EngineInput> {
       type: l.type,
       status: l.status,
     })),
+    previousEntries: previousRows.map(toRosterEntry),
+  };
+}
+
+/** One saved database row -> the engine's RosterEntry shape. */
+function toRosterEntry(e: {
+  employeeId: string;
+  date: string;
+  status: RosterEntry["status"];
+  reason: string;
+  locked: boolean;
+  tasks: { brandProcessId: string; isBackupCover: boolean }[];
+}): RosterEntry {
+  return {
+    employeeId: e.employeeId,
+    date: e.date,
+    status: e.status,
+    reason: e.reason,
+    locked: e.locked,
+    tasks: e.tasks.map((t) => ({ brandProcessId: t.brandProcessId, isBackupCover: t.isBackupCover })),
   };
 }
 
@@ -74,14 +105,7 @@ export async function loadRosterEntries(month: MonthStr): Promise<RosterEntry[] 
     include: { entries: { include: { tasks: true } } },
   });
   if (!roster) return null;
-  return roster.entries.map((e) => ({
-    employeeId: e.employeeId,
-    date: e.date,
-    status: e.status,
-    reason: e.reason,
-    locked: e.locked,
-    tasks: e.tasks.map((t) => ({ brandProcessId: t.brandProcessId, isBackupCover: t.isBackupCover })),
-  }));
+  return roster.entries.map(toRosterEntry);
 }
 
 /**

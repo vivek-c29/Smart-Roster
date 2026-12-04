@@ -5,8 +5,12 @@ The brief says not all information is given and asks us to state our assumptions
 
 ## Working pattern
 1. **6-day week.** Each employee gets 1 weekly off per Monday–Sunday week.
-   *Partial weeks at month edges:* a week gets a weekly off in this month only if 4 or more of its days
-   fall in the month. Otherwise the neighbouring month's roster handles it.
+   *Partial weeks at month edges:* a week split across two months gets exactly one weekly off.
+   If the previous month's roster is saved, the engine reads what it actually did: if it already gave
+   the person an off in that week, this month gives none; if not, this month gives one, even when only
+   1–3 days of the week fall in this month. If the previous month is not saved, the month holding
+   4 or more of the week's days gives the off. Re-planning a month automatically repairs the next
+   saved month's first week.
    *Not yet enforced:* a maximum number of consecutive working days. Today, an off on Monday one week
    and Sunday the next allows 12 days in a row. Planned in `docs/plan.md` Phase 4b (H2). Update this
    note if it gets built.
@@ -27,7 +31,9 @@ The brief says not all information is given and asks us to state our assumptions
    off on a holiday unless one of their brand-processes is open that day and needs them.
 7. **Comp-off:** working on a public holiday earns 1 comp-off credit, valid for 30 days. Credits are
    counted from the roster and shown in the employee view. Using one is recorded as an approved
-   leave of type comp-off. Comp-offs earned before the first roster in the system (e.g. in December)
+   leave of type comp-off. Credits earned last month carry over: if a holiday worked in the last 30 days
+   of the previous month has no matching comp-off taken yet, the next month shows an INFO reminder with
+   the expiry date. Comp-offs earned before the first roster in the system (e.g. in December)
    are entered directly as approved comp-off leave.
 
 ## Staffing and backups
@@ -66,3 +72,6 @@ The brief says not all information is given and asks us to state our assumptions
     but it cannot save anything. Every change needs the manager's click. AI text is never the source of truth;
     the validator is.
 19. The demo month is **January 2027** (includes Republic Day, 26 Jan, to show holiday handling).
+    Nothing in the code is tied to it: with no `?month=` in the URL, pages open next month if its roster
+    is saved, else this month, else the latest saved month, else next month. The sample data has
+    holidays for 2027 and 2028 (Holi and Diwali dates are approximate and editable).

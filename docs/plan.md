@@ -49,6 +49,14 @@ Requirement IDs refer to `docs/requirements.md`.
 
 **Cut order if behind:** USP 4 → USP 3 → USP 5. Never cut Phases 1–3, USP 1 or the deploy.
 
+## Month-generic fixes (after the "is it hardcoded to January?" review)
+- [x] Pages default to next month / latest saved roster (`src/lib/month.ts`), no hardcoded `2027-01`;
+      the risk page no longer names a month
+- [x] Seed: 2028 holidays added (takes effect after the next reseed)
+- [x] Cross-month continuity (`engine/continuity.ts`): the split first week uses what last month's
+      saved roster actually did; comp-offs earned last month carry over as INFO reminders; saving a
+      month repairs the next saved month. 6 new tests (27 total)
+
 ## Phase 4b: Hardening (optional, ~1.5–2 h). Start ONLY after Phases 1–4 are done
 Found in the engine review (benchmark and details in `docs/architecture.md` → "Performance and known
 limitations"). Not required by the brief. If there is no time, skip it and describe both items as
@@ -67,8 +75,9 @@ future work in README answers 7 and 8 instead.
       before/after table in the README (answer 7).
 
 ## Phase 5: Ship (~2 h)
-- [ ] Final deploy and smoke test on the live URL (fresh browser)
-- [ ] README: overview, setup, assumptions (from `docs/assumptions.md`), architecture, "Tell us how you think" (S6)
+- [x] Final deploy and smoke test on the live URL (fresh browser)
+- [x] README: overview, setup, assumptions (from `docs/assumptions.md`), architecture, "Tell us how you think" (S6)
+      (links and screenshots still to add: live URL, video, LinkedIn; screenshots after the DB reset)
 - [ ] Approach note (S4)
 - [ ] Engine walkthrough with the owner, then interview Q&A prep
 - [ ] Demo script → owner records a 3–5 min video (S3)

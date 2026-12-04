@@ -12,6 +12,7 @@ import { initialEntry } from "./availability";
 import { assignTasks } from "./assign";
 import { assignWeeklyOffs } from "./weeklyOff";
 import { validateRoster } from "./validate";
+import { previousWeekState, startsLastMonth } from "./continuity";
 import { buildContext, entriesFromPlan, planFromEntries, planKey, trainedIds } from "./context";
 import type { ChangePreview, Conflict, DateStr, EngineInput, RosterEntry } from "./types";
 
@@ -124,6 +125,20 @@ export function scopeOfChange(oldInput: EngineInput, newInput: EngineInput): Cha
     if (oldHolidays.has(d) !== newHolidays.has(d)) {
       dates.add(d);
       for (const e of newInput.employees) employeeIds.add(e.id);
+    }
+  }
+
+  // Previous month re-planned: if it now gives (or no longer gives) someone the off of the
+  // split first week, this month must take that off away (or add one) in that week.
+  const firstWeek = monthWeeks(newInput.month)[0];
+  if (startsLastMonth(firstWeek)) {
+    for (const employee of newInput.employees) {
+      const before = previousWeekState(oldInput, employee.id, firstWeek);
+      const after = previousWeekState(newInput, employee.id, firstWeek);
+      if (before !== after) {
+        employeeIds.add(employee.id);
+        for (const d of firstWeek.days) dates.add(d);
+      }
     }
   }
 

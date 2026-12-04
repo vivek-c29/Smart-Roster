@@ -452,3 +452,106 @@ describe("fairness report", () => {
     expect(report.maxSundayOffs - report.minSundayOffs).toBeLessThanOrEqual(1);
   });
 });
+
+describe("cross-month continuity", () => {
+  // May 2027 starts on a Saturday, so its first week is Mon 26 Apr - Sun 2 May.
+  // Only Sat 1 and Sun 2 belong to May; the 4-day rule says April gives that week's off.
+  function aprilEnd(employeeId: string, offDate: string | null): RosterEntry[] {
+    const entries: RosterEntry[] = [];
+    for (const date of ["2027-04-26", "2027-04-27", "2027-04-28", "2027-04-29", "2027-04-30"]) {
+      const status = date === offDate ? "WEEKLY_OFF" : "WORK";
+      entries.push({ employeeId, date, status, reason: "April roster", locked: false, tasks: [] });
+    }
+    return entries;
+  }
+
+  function mayTeam() {
+    const input = emptyInput("2027-05");
+    addEmployee(input, "asha");
+    addEmployee(input, "ben");
+    addBrandProcess(input, "bp", { weekdays: ALL_DAYS });
+    assign(input, "asha", "bp", "PRIMARY");
+    assign(input, "ben", "bp", "PRIMARY");
+    return input;
+  }
+
+  const MAY_SPLIT_DAYS = ["2027-05-01", "2027-05-02"];
+
+  it("previous month already gave the split week's off: no extra off in May's 2 days", () => {
+    const input = mayTeam();
+    input.previousEntries = [...aprilEnd("asha", "2027-04-28"), ...aprilEnd("ben", "2027-04-29")];
+    const { entries, conflicts } = generateRoster(input);
+    for (const id of ["asha", "ben"]) {
+      expect(offDays(entries, id).some((d) => MAY_SPLIT_DAYS.includes(d))).toBe(false);
+    }
+    expect(conflicts.some((c) => c.type === "NO_WEEKLY_OFF")).toBe(false);
+  });
+
+  it("previous month gave no off in the split week: May gives one even though only 2 days are May's", () => {
+    const input = mayTeam();
+    input.previousEntries = [...aprilEnd("asha", null), ...aprilEnd("ben", "2027-04-29")];
+    const { entries, conflicts } = generateRoster(input);
+    const ashaSplitOffs = offDays(entries, "asha").filter((d) => MAY_SPLIT_DAYS.includes(d));
+    expect(ashaSplitOffs).toHaveLength(1);
+    expect(entryOf(entries, "asha", ashaSplitOffs[0]).reason).toContain("Last month's roster gave no weekly off");
+    expect(offDays(entries, "ben").some((d) => MAY_SPLIT_DAYS.includes(d))).toBe(false);
+    expect(conflicts.some((c) => c.type === "NO_WEEKLY_OFF")).toBe(false);
+  });
+
+  it("validator flags a split week with no rest day across both months", () => {
+    const input = mayTeam();
+    input.previousEntries = [...aprilEnd("asha", null), ...aprilEnd("ben", "2027-04-29")];
+    const { entries } = generateRoster(input);
+    const offDate = offDays(entries, "asha").filter((d) => MAY_SPLIT_DAYS.includes(d))[0];
+    const result = editEntry(input, entries, { employeeId: "asha", date: offDate, status: "WORK" });
+    const missing = result.conflicts.find((c) => c.id === "NO_WEEKLY_OFF|asha|2027-04-26");
+    expect(missing).toBeDefined();
+    expect(missing?.severity).toBe("HARD");
+  });
+
+  it("no saved previous month: falls back to the 4-day rule", () => {
+    const { entries, conflicts } = generateRoster(mayTeam());
+    expect(offDays(entries, "asha").some((d) => MAY_SPLIT_DAYS.includes(d))).toBe(false);
+    expect(conflicts.some((c) => c.type === "NO_WEEKLY_OFF")).toBe(false);
+  });
+
+  it("re-planning the previous month repairs this month's split week", () => {
+    const before = mayTeam();
+    before.previousEntries = [...aprilEnd("asha", "2027-04-28"), ...aprilEnd("ben", "2027-04-29")];
+    const { entries } = generateRoster(before);
+
+    // April is re-planned and Asha's off there disappears.
+    const after = copyInput(before);
+    after.previousEntries = [...aprilEnd("asha", null), ...aprilEnd("ben", "2027-04-29")];
+    const preview = previewChange(before, after, entries);
+
+    expect(offDays(preview.entries, "asha").filter((d) => MAY_SPLIT_DAYS.includes(d))).toHaveLength(1);
+    expect(preview.after.some((c) => c.type === "NO_WEEKLY_OFF")).toBe(false);
+    // Only the first week moved.
+    for (const change of preview.changedEntries) expect(MAY_SPLIT_DAYS).toContain(change.after.date);
+  });
+
+  it("reminds about a comp-off earned last month and not yet taken", () => {
+    const input = mayTeam();
+    input.holidays.push({ date: "2027-04-14", name: "Test Holiday" });
+    const worked = (id: string): RosterEntry => ({
+      employeeId: id,
+      date: "2027-04-14",
+      status: "WORK",
+      reason: "Works on Test Holiday",
+      locked: false,
+      tasks: [{ brandProcessId: "bp", isBackupCover: false }],
+    });
+    input.previousEntries = [
+      worked("asha"),
+      worked("ben"),
+      { employeeId: "ben", date: "2027-04-20", status: "COMP_OFF", reason: "Comp-off", locked: false, tasks: [] },
+    ];
+    const { conflicts } = generateRoster(input);
+    const carried = conflicts.filter((c) => c.type === "COMP_OFF_CARRIED");
+    expect(carried).toHaveLength(1);
+    expect(carried[0].employeeIds).toEqual(["asha"]);
+    expect(carried[0].severity).toBe("INFO");
+    expect(carried[0].message).toContain("valid until Fri 14 May");
+  });
+});

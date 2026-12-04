@@ -21,7 +21,7 @@ export type FunctionDeclaration = {
   };
 };
 
-export class AiNotConfiguredError extends Error {}
+export class AiNotConfiguredError extends Error { }
 
 /** True when a Gemini key is set, so the UI can show or hide AI buttons. */
 export function aiConfigured(): boolean {
@@ -29,7 +29,7 @@ export function aiConfigured(): boolean {
 }
 
 // Default model, then a lighter fallback used when the first is overloaded (HTTP 503/429) or slow.
-const DEFAULT_MODEL = "gemini-2.5-flash";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_MODEL = "gemini-flash-lite-latest";
 const TIMEOUT_MS = 40000;
 

@@ -2,9 +2,9 @@
 // A manager's manual change to one employee-day. The engine locks it and re-validates everything.
 import type { NextRequest } from "next/server";
 import { UserError, checkDate, checkMonth, errorResponse, ok, readBody } from "@/lib/api";
-import { loadEngineInput, loadRosterEntries, saveRoster } from "@/lib/load";
+import { loadEngineInput, loadRosterEntries } from "@/lib/load";
 import { editEntry, type DayStatus, type RosterTask } from "@/lib/engine";
-import { summarizeConflicts } from "@/lib/roster-service";
+import { saveAndRepairNextMonth, summarizeConflicts } from "@/lib/roster-service";
 
 const STATUSES: DayStatus[] = ["WORK", "WEEKLY_OFF", "LEAVE", "HOLIDAY", "COMP_OFF"];
 
@@ -42,8 +42,8 @@ export async function POST(request: NextRequest) {
     if (!entries) throw new UserError("Generate this month's roster first.");
 
     const result = editEntry(input, entries, { employeeId, date, status, tasks });
-    await saveRoster(month, result.entries);
-    return ok(summarizeConflicts(result.conflicts));
+    const repairs = await saveAndRepairNextMonth(month, result.entries); // next month looks back at this one
+    return ok({ ...summarizeConflicts(result.conflicts), repairs });
   } catch (err) {
     return errorResponse(err);
   }

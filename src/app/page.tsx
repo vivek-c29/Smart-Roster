@@ -6,17 +6,13 @@ import { makeLabels, prettyDate, prettyMonth } from "@/lib/labels";
 import { MonthPicker } from "@/components/MonthPicker";
 import { GenerateButton } from "@/components/GenerateButton";
 import { Card, SeverityBadge } from "@/components/ui";
+import { pickMonth } from "@/lib/month";
 
 export const dynamic = "force-dynamic"; // always read live data
 
-function pickMonth(value: string | string[] | undefined): string {
-  if (typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return value;
-  return "2027-01"; // the demo month (includes Republic Day)
-}
-
 export default async function Dashboard(props: PageProps<"/">) {
   const params = await props.searchParams;
-  const month = pickMonth(params.month);
+  const month = await pickMonth(params.month);
 
   const [state, savedMonths] = await Promise.all([
     getRosterState(month),

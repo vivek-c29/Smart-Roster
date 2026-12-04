@@ -8,19 +8,15 @@ import { MonthPicker } from "@/components/MonthPicker";
 import { GenerateButton } from "@/components/GenerateButton";
 import { RosterView } from "@/components/roster/RosterView";
 import { aiConfigured } from "@/lib/ai/gemini";
+import { pickMonth } from "@/lib/month";
 
 export const dynamic = "force-dynamic";
 
 const VIEWS: GroupBy[] = ["company", "pod", "brand", "process", "employee"];
 
-function pickMonth(value: string | string[] | undefined): string {
-  if (typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return value;
-  return "2027-01"; // the demo month
-}
-
 export default async function RosterPage(props: PageProps<"/roster">) {
   const params = await props.searchParams;
-  const month = pickMonth(params.month);
+  const month = await pickMonth(params.month);
   const viewParam = typeof params.view === "string" ? params.view : "company";
   const groupBy: GroupBy = VIEWS.find((v) => v === viewParam) ?? "company";
 
@@ -61,7 +57,7 @@ export default async function RosterPage(props: PageProps<"/roster">) {
       ) : (
         <RosterView
           month={month}
-          input={state.input}
+          input={{ ...state.input, previousEntries: [] }} // the browser doesn't need last month's rows
           entries={state.entries}
           conflicts={state.conflicts}
           coverage={state.coverage}

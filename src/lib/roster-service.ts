@@ -2,6 +2,7 @@
 // Pages and API routes call these instead of repeating the same load -> engine -> save steps.
 import { prisma } from "./db";
 import { loadEngineInput, loadRosterEntries, saveRoster } from "./load";
+import { nextMonthOf } from "./month";
 import {
   coverageSummary,
   repairRoster,
@@ -60,9 +61,15 @@ export type RepairReport = {
  *   2. Run the change (the database write).
  *   3. Load the input AFTER the change, ask the engine which people/days are affected,
  *      re-plan only those, and save the month if anything moved.
+ * Months go in date order, so a repaired month is saved before the next month looks back at it
+ * (cross-month continuity).
  */
-export async function applyWithRepair(change: () => Promise<void>): Promise<RepairReport[]> {
-  const rosters = await prisma.roster.findMany({ select: { month: true }, orderBy: { month: "asc" } });
+export async function applyWithRepair(
+  change: () => Promise<void>,
+  onlyMonths?: MonthStr[], // limit the repair to these months (default: every saved month)
+): Promise<RepairReport[]> {
+  let rosters = await prisma.roster.findMany({ select: { month: true }, orderBy: { month: "asc" } });
+  if (onlyMonths) rosters = rosters.filter((r) => onlyMonths.includes(r.month));
 
   const before: { month: MonthStr; input: EngineInput; entries: RosterEntry[] }[] = [];
   for (const roster of rosters) {
@@ -88,6 +95,16 @@ export async function applyWithRepair(change: () => Promise<void>): Promise<Repa
     reports.push({ month: old.month, changedDays, hardConflicts });
   }
   return reports;
+}
+
+/**
+ * Save one month's roster, then repair the NEXT month if it is already saved, because the next
+ * month looks back at how this one ends (split week weekly off, comp-offs).
+ */
+export async function saveAndRepairNextMonth(month: MonthStr, entries: RosterEntry[]): Promise<RepairReport[]> {
+  return applyWithRepair(async () => {
+    await saveRoster(month, entries);
+  }, [nextMonthOf(month)]);
 }
 
 /** How many employee-days differ between two rosters (status or tasks). */

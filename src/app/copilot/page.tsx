@@ -3,12 +3,13 @@ import { aiConfigured } from "@/lib/ai/gemini";
 import { prettyMonth } from "@/lib/labels";
 import { MonthPicker } from "@/components/MonthPicker";
 import { Copilot } from "@/components/Copilot";
+import { pickMonth } from "@/lib/month";
 
 export const dynamic = "force-dynamic";
 
 export default async function CopilotPage(props: PageProps<"/copilot">) {
   const params = await props.searchParams;
-  const month = typeof params.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month) ? params.month : "2027-01";
+  const month = await pickMonth(params.month);
 
   return (
     <div className="space-y-4">
