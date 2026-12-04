@@ -55,10 +55,10 @@ src/
       assign.ts          STEP 4: assigns tasks per day, fills gaps with ranked backups
       validate.ts        STEP 5: independent full check -> Conflict[] with suggestions
       repair.ts          change scope, minimal re-plan, what-if preview
-      risk.ts            single-point-of-failure analysis
+      risk.ts            single-point-of-failure analysis (per brand-process) + employeeImpact (per person)
       coverage.ts        needed vs covered per brand-process per day (dashboard + grid)
       index.ts           public API: generateRoster, validateRoster, editEntry, applySuggestion,
-                         previewChange, repairRoster, analyzeRisk, coverageSummary
+                         previewChange, repairRoster, analyzeRisk, employeeImpact, coverageSummary
       __tests__/         scenario tests (fixtures.ts + engine.test.ts)
 scripts/
   check-roster.ts        dev check: run the engine on the real DB, optional --whatif
@@ -168,6 +168,10 @@ automatically; the validator shows the impact and the suggestions offer one-clic
    backups. "Apply" writes the change and re-validates.
 3. **Risk report.** Per brand-process, it counts primaries and trained backups. HIGH risk = 1 primary and
    0 backups on a required process. Suggests cross-training candidates (same pod, lowest load).
+   `/risk` shows both tables with a pod filter. "People risk" (`employeeImpact`) lists, per person, the
+   brand-processes left short if they are away (trained people without them < highest requirement),
+   which also covers D5 (one absence creating gaps across brands). "Train" adds a BACKUP assignment
+   through the normal setup API, so saved rosters are repaired.
 4. **AI copilot (if time).** Natural language → Claude with tools (`previewLeave`, `explainConflict`) →
    reuses the what-if engine. The AI never edits data directly. A human clicks Apply.
 5. **Fairness and export.** Sunday-off balancing (in the weekly-off cost) and roster CSV download.

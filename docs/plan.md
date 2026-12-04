@@ -42,7 +42,7 @@ Requirement IDs refer to `docs/requirements.md`.
 ## Phase 4: USPs (~2–3 h, in this order)
 - [x] USP 1 Explainable cells ("why" popover)
 - [x] USP 2 What-if preview and one-click fix
-- [ ] USP 3 Risk report with cross-training suggestions
+- [x] USP 3 Risk report with cross-training suggestions (+ people risk: what breaks if X is away)
 - [ ] USP 5 Sunday-off fairness and CSV export
 - [ ] USP 4 AI copilot and "Explain conflict" *(only if on schedule by about hour 9)*
 

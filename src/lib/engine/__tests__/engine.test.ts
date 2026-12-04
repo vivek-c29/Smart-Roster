@@ -3,6 +3,7 @@ import {
   analyzeRisk,
   applySuggestion,
   coverageSummary,
+  employeeImpact,
   editEntry,
   generateRoster,
   previewChange,
@@ -385,6 +386,26 @@ describe("risk report", () => {
     expect(byId.thin.level).toBe("MEDIUM");
     expect(byId.deep.level).toBe("LOW");
     expect(risk[0].level).toBe("HIGH"); // sorted most risky first
+  });
+});
+
+describe("people risk", () => {
+  it("lists who would leave brand-processes short, across brands, worst first", () => {
+    const input = emptyInput();
+    for (const id of ["ananya", "backup", "other"]) addEmployee(input, id);
+    addBrandProcess(input, "sprout", { brand: "LittleSprout" });
+    addBrandProcess(input, "aura", { brand: "AuraJewels" });
+    addBrandProcess(input, "covered", { brand: "FitFuel" });
+    assign(input, "ananya", "sprout", "PRIMARY"); // sole person on two brands
+    assign(input, "ananya", "aura", "PRIMARY");
+    assign(input, "other", "covered", "PRIMARY"); // has a backup, so nothing breaks
+    assign(input, "backup", "covered", "BACKUP");
+
+    const impact = employeeImpact(input);
+    expect(impact.length).toBe(1);
+    expect(impact[0].employeeId).toBe("ananya");
+    expect(impact[0].breaksBpIds.sort()).toEqual(["aura", "sprout"]);
+    expect(impact[0].brandCount).toBe(2);
   });
 });
 

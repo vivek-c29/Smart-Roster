@@ -171,3 +171,11 @@ export type RiskItem = {
   reason: string;
   crossTrainIds: string[]; // suggested people to train as backup
 };
+
+/** "If this person is away, what breaks?" (requirement D5: one person, gaps across brands). */
+export type EmployeeImpact = {
+  employeeId: string;
+  breaksBpIds: string[]; // brand-processes left short if this person is away
+  brandCount: number; // how many different brands that touches
+  reason: string;
+};

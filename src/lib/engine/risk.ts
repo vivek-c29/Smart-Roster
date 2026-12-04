@@ -6,7 +6,7 @@
 //   MEDIUM - exactly one spare person on a process that runs 7 days a week
 //   LOW    - enough depth
 import { bpLabel, buildContext, employeeName, trainedIds, type EngineContext } from "./context";
-import type { EngineInput, RiskItem, RiskLevel } from "./types";
+import type { EmployeeImpact, EngineInput, RiskItem, RiskLevel } from "./types";
 
 export function analyzeRisk(input: EngineInput): RiskItem[] {
   const ctx = buildContext(input);
@@ -55,6 +55,50 @@ export function analyzeRisk(input: EngineInput): RiskItem[] {
     return bpLabel(ctx, a.brandProcessId).localeCompare(bpLabel(ctx, b.brandProcessId));
   });
   return items;
+}
+
+/**
+ * People risk: for each employee, which brand-processes would be left short if they were away.
+ * A brand-process "breaks" when the trained people WITHOUT this person are fewer than it needs.
+ * Sorted by how much breaks, worst first. People whose absence breaks nothing are left out.
+ */
+export function employeeImpact(input: EngineInput): EmployeeImpact[] {
+  const ctx = buildContext(input);
+  const impacts: EmployeeImpact[] = [];
+
+  for (const employee of ctx.employees) {
+    const breaksBpIds: string[] = [];
+    const brandIds = new Set<string>();
+
+    for (const bp of ctx.activeBrandProcesses) {
+      const trained = trainedIds(ctx, bp.id);
+      if (!trained.includes(employee.id)) continue;
+      const othersLeft = trained.length - 1;
+      if (othersLeft < highestRequirement(ctx, bp.id)) {
+        breaksBpIds.push(bp.id);
+        brandIds.add(bp.brandId);
+      }
+    }
+    if (breaksBpIds.length === 0) continue;
+
+    const labels = breaksBpIds.map((id) => bpLabel(ctx, id)).join(", ");
+    impacts.push({
+      employeeId: employee.id,
+      breaksBpIds,
+      brandCount: brandIds.size,
+      reason:
+        `If ${employee.name} is away, nobody else trained can keep ${labels} fully staffed` +
+        (brandIds.size > 1 ? ` (${brandIds.size} brands affected at once).` : "."),
+    });
+  }
+
+  impacts.sort((a, b) => {
+    if (b.breaksBpIds.length !== a.breaksBpIds.length) return b.breaksBpIds.length - a.breaksBpIds.length;
+    const codeA = ctx.employeeById[a.employeeId].code;
+    const codeB = ctx.employeeById[b.employeeId].code;
+    return codeA.localeCompare(codeB);
+  });
+  return impacts;
 }
 
 /** The largest number of people this process ever needs (normal minimum or any override). */

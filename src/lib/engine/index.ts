@@ -7,6 +7,7 @@
 //   previewChange    - what-if: effect of a data change (e.g. new leave), nothing saved
 //   repairRoster     - apply a data change by re-planning only what is affected
 //   analyzeRisk      - single-point-of-failure report
+//   employeeImpact   - per person: what breaks if they are away
 //   coverageSummary  - needed vs covered per brand-process per day (for the UI)
 import { monthDates } from "./dates";
 import { monthWeeks, primaryDutiesOn } from "./calendar";
@@ -15,7 +16,7 @@ import { assignWeeklyOffs } from "./weeklyOff";
 import { assignTasks } from "./assign";
 import { validateRoster } from "./validate";
 import { previewChange, repairRoster, scopeOfChange } from "./repair";
-import { analyzeRisk } from "./risk";
+import { analyzeRisk, employeeImpact } from "./risk";
 import { coverageSummary } from "./coverage";
 import {
   bpLabel,
@@ -27,7 +28,7 @@ import {
 } from "./context";
 import type { EngineInput, ManualEdit, RosterEntry, RosterResult, Suggestion } from "./types";
 
-export { validateRoster, previewChange, repairRoster, scopeOfChange, analyzeRisk, coverageSummary };
+export { validateRoster, previewChange, repairRoster, scopeOfChange, analyzeRisk, employeeImpact, coverageSummary };
 export type { CoverageCell, CoverageRow, CoverageSummary } from "./coverage";
 export type { ChangeScope } from "./repair";
 export * from "./types";
