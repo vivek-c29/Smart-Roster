@@ -59,4 +59,7 @@ The brief says not all information is given and asks us to state our assumptions
 16. **Changes keep rosters current.** Editing setup data (leave, rules, assignments, employees, holidays...)
     automatically repairs every saved roster, re-planning only the affected people and weeks and keeping
     manual edits. **Generate** rebuilds a month from scratch and replaces its manual edits (the app asks first).
-17. The demo month is **January 2027** (includes Republic Day, 26 Jan, to show holiday handling).
+17. **Sunday fairness** applies to people who prefer Sunday or have no preference. Each week, people with the
+    fewest Sunday offs so far choose first (after people with no backup, who must choose first so clients stay
+    covered). Someone who prefers a weekday is not counted as "short of Sundays".
+18. The demo month is **January 2027** (includes Republic Day, 26 Jan, to show holiday handling).

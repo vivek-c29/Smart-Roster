@@ -43,7 +43,8 @@ Requirement IDs refer to `docs/requirements.md`.
 - [x] USP 1 Explainable cells ("why" popover)
 - [x] USP 2 What-if preview and one-click fix
 - [x] USP 3 Risk report with cross-training suggestions (+ people risk: what breaks if X is away)
-- [ ] USP 5 Sunday-off fairness and CSV export
+- [x] USP 5 Sunday-off fairness and CSV export (fairness report found and fixed a rotation gap:
+      Sunday-seekers with 0 Sundays on Jan 2027 went 3 → 1; HARD unchanged at 6)
 - [ ] USP 4 AI copilot and "Explain conflict" *(only if on schedule by about hour 9)*
 
 **Cut order if behind:** USP 4 → USP 3 → USP 5. Never cut Phases 1–3, USP 1 or the deploy.

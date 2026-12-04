@@ -32,7 +32,18 @@ export default async function RosterPage(props: PageProps<"/roster">) {
         <h1 className="text-2xl font-semibold">Roster · {prettyMonth(month)}</h1>
         <MonthPicker month={month} />
         {state.version !== null && <span className="text-sm text-gray-500">version {state.version}</span>}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-3">
+          {state.entries !== null && (
+            <>
+              {/* Plain links: the browser downloads the CSV the API returns. */}
+              <a href={`/api/roster/export?month=${month}&format=grid`} className="text-sm text-indigo-700 hover:underline">
+                ⬇ CSV (grid)
+              </a>
+              <a href={`/api/roster/export?month=${month}&format=detailed`} className="text-sm text-indigo-700 hover:underline">
+                ⬇ CSV (detailed, with reasons)
+              </a>
+            </>
+          )}
           <Link href={`/changes?month=${month}`} className="text-sm text-indigo-700 hover:underline">
             Add leave (what-if) →
           </Link>

@@ -9,6 +9,7 @@
 //   analyzeRisk      - single-point-of-failure report
 //   employeeImpact   - per person: what breaks if they are away
 //   coverageSummary  - needed vs covered per brand-process per day (for the UI)
+//   fairnessReport   - Sunday/weekend offs, preferences honoured, backup load per person
 import { monthDates } from "./dates";
 import { monthWeeks, primaryDutiesOn } from "./calendar";
 import { initialEntry } from "./availability";
@@ -18,6 +19,7 @@ import { validateRoster } from "./validate";
 import { previewChange, repairRoster, scopeOfChange } from "./repair";
 import { analyzeRisk, employeeImpact } from "./risk";
 import { coverageSummary } from "./coverage";
+import { fairnessReport } from "./fairness";
 import {
   bpLabel,
   buildContext,
@@ -28,7 +30,8 @@ import {
 } from "./context";
 import type { EngineInput, ManualEdit, RosterEntry, RosterResult, Suggestion } from "./types";
 
-export { validateRoster, previewChange, repairRoster, scopeOfChange, analyzeRisk, employeeImpact, coverageSummary };
+export { validateRoster, previewChange, repairRoster, scopeOfChange, analyzeRisk, employeeImpact, coverageSummary, fairnessReport };
+export type { FairnessReport, FairnessRow } from "./fairness";
 export type { CoverageCell, CoverageRow, CoverageSummary } from "./coverage";
 export type { ChangeScope } from "./repair";
 export * from "./types";

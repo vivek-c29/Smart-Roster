@@ -4,6 +4,7 @@ import {
   applySuggestion,
   coverageSummary,
   employeeImpact,
+  fairnessReport,
   editEntry,
   generateRoster,
   previewChange,
@@ -424,5 +425,30 @@ describe("coverage summary", () => {
     expect(summary.shortDays).toBe(4);
     const offDay = offDays(entries, "solo")[0];
     expect(summary.rows[0].days[offDay]).toEqual({ needed: 1, covered: 0, employeeIds: [] });
+  });
+});
+
+describe("fairness report", () => {
+  it("shares Sunday offs around a team and counts what each person did", () => {
+    // Four people who all can cover one 7-day process that needs 1: the Sunday-fairness cost
+    // should spread Sunday offs instead of giving them all to the same person.
+    const input = emptyInput();
+    for (const id of ["a", "b", "c", "d"]) {
+      addEmployee(input, id, { preferredOffDays: [0] }); // everyone prefers Sunday
+      assign(input, id, "shared", "PRIMARY");
+    }
+    addBrandProcess(input, "shared", { weekdays: ALL_DAYS, minStaff: 1 });
+    const { entries } = generateRoster(input);
+    const report = fairnessReport(input, entries);
+
+    expect(report.rows.length).toBe(4);
+    for (const row of report.rows) {
+      expect(row.weeklyOffs).toBe(4); // February 2027: 4 full weeks
+      expect(row.workingDays).toBe(24);
+      expect(row.preferredHonoured).toBe(row.sundayOffs);
+    }
+    // Everyone prefers Sunday and the process needs only 1, so all can have Sundays off,
+    // and nobody is far from the average.
+    expect(report.maxSundayOffs - report.minSundayOffs).toBeLessThanOrEqual(1);
   });
 });

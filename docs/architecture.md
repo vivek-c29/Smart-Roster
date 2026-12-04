@@ -25,7 +25,8 @@ src/
     roster/              roster grid with Group-by (company/pod/brand/process/employee)
     changes/             change flow: add leave -> what-if preview -> apply
     setup/               index + setup/[entity]: CRUD for every entity, driven by setup-config.ts
-    risk/                single-point-of-failure report (USP, Phase 4)
+    risk/                single-point-of-failure report + people risk (USP 3)
+    fairness/            Sunday/weekend/backup fairness per employee (USP 5)
     api/
       roster/            GET (saved roster + fresh conflicts), generate, edit, apply-suggestion
       changes/           preview (what-if, saves nothing), apply (save leave + repair)
@@ -44,6 +45,7 @@ src/
     setup-server.ts      setup rows, input checks and Prisma writes per entity
     roster-view.ts       grid lookups and Group-by sections (client-safe)
     labels.ts            names, colours, date formatting (client-safe)
+    csv.ts               roster -> CSV (grid and detailed)
     api.ts / client-api.ts   { data } / { error } helpers on the server and in the browser
     engine/              PURE: no Prisma/React imports
       types.ts           shared types
@@ -57,12 +59,14 @@ src/
       repair.ts          change scope, minimal re-plan, what-if preview
       risk.ts            single-point-of-failure analysis (per brand-process) + employeeImpact (per person)
       coverage.ts        needed vs covered per brand-process per day (dashboard + grid)
+      fairness.ts        fairness report per employee (USP 5)
       index.ts           public API: generateRoster, validateRoster, editEntry, applySuggestion,
-                         previewChange, repairRoster, analyzeRisk, employeeImpact, coverageSummary
+                         previewChange, repairRoster, analyzeRisk, employeeImpact, coverageSummary, fairnessReport
       __tests__/         scenario tests (fixtures.ts + engine.test.ts)
 scripts/
   check-roster.ts        dev check: run the engine on the real DB, optional --whatif
   preview-roster.ts      dev check: HTML preview of a generated month
+  fairness-check.ts      dev check: conflict and fairness totals for a month
 ```
 
 ## Data model
@@ -121,8 +125,9 @@ Sunday fairness is handled inside the weekly-off cost, not reported as a conflic
    (not holiday OR openOnHolidays)`, and `needed = override ?? minStaff`.
 2. **Fixed unavailability.** Approved leave and comp-off → LEAVE / COMP_OFF. Holiday → HOLIDAY, unless a
    brand-process the employee is PRIMARY on is open that day (then WORK, and a comp-off credit is noted).
-3. **Weekly offs.** Most constrained employees go first (sole primaries with no backup, then sole
-   primaries, then the rest). Week by week, every candidate day gets a cost:
+3. **Weekly offs.** Week by week. Inside each week, people who are the only one trained on a process
+   (no backup) choose first; everyone else goes in order of fewest Sunday offs so far (so Sundays rotate),
+   then the harder-to-schedule person, then employee code. Every candidate day gets a cost:
 
    | Term | Cost |
    |---|---|
@@ -174,7 +179,11 @@ automatically; the validator shows the impact and the suggestions offer one-clic
    through the normal setup API, so saved rosters are repaired.
 4. **AI copilot (if time).** Natural language → Claude with tools (`previewLeave`, `explainConflict`) →
    reuses the what-if engine. The AI never edits data directly. A human clicks Apply.
-5. **Fairness and export.** Sunday-off balancing (in the weekly-off cost) and roster CSV download.
+5. **Fairness and export.** Sunday-off balancing (weekly-off cost + the "fewest Sundays chooses first"
+   order). `fairnessReport()` (engine) feeds `/fairness`: Sunday/weekend offs, preferred days honoured,
+   backup covers, holidays worked per person. Sunday comparisons include only people who prefer Sunday or
+   have no preference. `GET /api/roster/export?format=grid|detailed` downloads CSV (grid = screen layout
+   plus coverage rows; detailed = one row per employee-day with the reason).
 
 ## Performance and known limitations
 

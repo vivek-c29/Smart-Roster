@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/roster", label: "Roster" },
   { href: "/changes", label: "Changes (what-if)" },
   { href: "/risk", label: "Risk" },
+  { href: "/fairness", label: "Fairness" },
   { href: "/setup", label: "Setup" },
 ];
 

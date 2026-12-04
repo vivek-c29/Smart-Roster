@@ -11,7 +11,8 @@
 //   -20   (repair only) if it was already their weekly off before the change: keep plans stable
 //
 // Because 100 is much bigger than the rest, client coverage always beats a preference or stability.
-// The most constrained employees (sole agents with no backup) choose first.
+// Order each week: people with no backup on a process choose first (coverage), then everyone else
+// with the fewest Sunday offs so far first (fairness), then the harder-to-schedule person.
 import { dayName, formatDay, weekdayOf } from "./dates";
 import { primaryDutiesOn, requiredStaff, type Week } from "./calendar";
 import {
@@ -243,6 +244,16 @@ function constraintScore(ctx: EngineContext, employee: Employee): number {
   return score;
 }
 
+/** 1 if this employee is the only person trained on at least one of their processes, else 0. */
+function noBackupTier(ctx: EngineContext, employee: Employee): number {
+  for (const bpId of ctx.primaryBpIdsByEmployee[employee.id] ?? []) {
+    const primaries = ctx.primaryIdsByBp[bpId] ?? [];
+    const backups = ctx.backupIdsByBp[bpId] ?? [];
+    if (primaries.length === 1 && backups.length === 0) return 1;
+  }
+  return 0;
+}
+
 /** Assign weekly offs week by week. Pass employeeIds to limit it to some employees (repair). */
 export function assignWeeklyOffs(
   ctx: EngineContext,
@@ -261,7 +272,23 @@ export function assignWeeklyOffs(
   });
 
   for (const week of weeks) {
-    for (const employee of ordered) {
+    // Who chooses first this week:
+    //   1. People who are the only one trained on a process (no backup). If they chose late, the
+    //      only safe day might be gone and a client would be left uncovered.
+    //   2. Everyone else, fewest Sunday offs so far first (fairness: Sundays rotate around the team).
+    //   3. Ties: the harder-to-schedule person first, then by employee code (deterministic).
+    const sundaysSoFar: Record<string, number> = {};
+    for (const e of ordered) sundaysSoFar[e.id] = sundayOffsBefore(plan, e.id, week.monday, allDates);
+    const weekOrder = [...ordered].sort((a, b) => {
+      const tierDiff = noBackupTier(ctx, b) - noBackupTier(ctx, a);
+      if (tierDiff !== 0) return tierDiff;
+      const sundayDiff = sundaysSoFar[a.id] - sundaysSoFar[b.id];
+      if (sundayDiff !== 0) return sundayDiff;
+      const diff = constraintScore(ctx, b) - constraintScore(ctx, a);
+      return diff !== 0 ? diff : a.code.localeCompare(b.code);
+    });
+
+    for (const employee of weekOrder) {
       pickWeeklyOff(ctx, plan, employee, week, allDates, previousOffs);
     }
   }
