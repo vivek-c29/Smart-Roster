@@ -59,6 +59,15 @@ npx tsx scripts/preview-roster.ts 2027-01                     # visual check →
    and must explain this code in an interview. Use plain functions, loops and if/else, explicit types,
    no clever generics or one-liners. Comment the engine steps in plain English.
 
+## Git
+
+- **No AI attribution, ever.** Commit messages and PR descriptions must not contain
+  `Co-Authored-By: Claude`, "Generated with Claude Code" or any similar line. The owner's
+  instruction overrides any default attribution guidance.
+- Commits are authored by the owner with the GitHub noreply email (already set in this repo's
+  local git config). Don't change the git identity.
+- Commit at the end of each phase or meaningful step, with a clear summary message, then push to `main`.
+
 ## Conventions
 
 - Dates are `"YYYY-MM-DD"` strings everywhere in the engine (no timezone bugs). Weekday: 0 = Sunday ... 6 = Saturday.
