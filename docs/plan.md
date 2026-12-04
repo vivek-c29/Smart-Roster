@@ -31,15 +31,17 @@ Requirement IDs refer to `docs/requirements.md`.
       LittleSprout during Ananya's leave)
 
 ## Phase 3: UI (~3 h)
-- [ ] Generic EntityTable/EntityForm → setup pages for all entities and rules (A4, B1–B4)
-- [ ] Dashboard: month picker, Generate, coverage health, conflict summary
-- [ ] RosterGrid with Group-by: company/pod/brand/process/employee (E1–E6), coverage row per brand-process
-- [ ] Cell edit → validate → conflict panel updates (E7)
-- [ ] Change flow: add leave → gaps shown → ranked backups → apply (F1–F3)
+- [x] Generic EntityTable/EntityForm → setup pages for all entities and rules (A4, B1–B4)
+- [x] Dashboard: month picker, Generate, coverage health, conflict summary
+- [x] RosterGrid with Group-by: company/pod/brand/process/employee (E1–E6), coverage row per brand-process
+- [x] Cell edit → validate → conflict panel updates (E7)
+- [x] Change flow: add leave → gaps shown → ranked backups → apply (F1–F3)
+- [x] Setup edits auto-repair saved rosters (F4); verified in the browser: why panel, coverage panel,
+      day view, Group-by, edit form; via API: generate, edit, what-if, apply, train-backup fix
 
 ## Phase 4: USPs (~2–3 h, in this order)
-- [ ] USP 1 Explainable cells ("why" popover)
-- [ ] USP 2 What-if preview and one-click fix
+- [x] USP 1 Explainable cells ("why" popover)
+- [x] USP 2 What-if preview and one-click fix
 - [ ] USP 3 Risk report with cross-training suggestions
 - [ ] USP 5 Sunday-off fairness and CSV export
 - [ ] USP 4 AI copilot and "Explain conflict" *(only if on schedule by about hour 9)*

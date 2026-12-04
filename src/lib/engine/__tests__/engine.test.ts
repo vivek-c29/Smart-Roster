@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   analyzeRisk,
   applySuggestion,
+  coverageSummary,
   editEntry,
   generateRoster,
   previewChange,
@@ -384,5 +385,23 @@ describe("risk report", () => {
     expect(byId.thin.level).toBe("MEDIUM");
     expect(byId.deep.level).toBe("LOW");
     expect(risk[0].level).toBe("HIGH"); // sorted most risky first
+  });
+});
+
+describe("coverage summary", () => {
+  it("counts needed vs covered slots and the short days", () => {
+    const input = emptyInput();
+    addEmployee(input, "solo");
+    addBrandProcess(input, "glow", { weekdays: ALL_DAYS, openOnHolidays: true });
+    assign(input, "solo", "glow", "PRIMARY");
+    const { entries } = generateRoster(input);
+    const summary = coverageSummary(input, entries);
+
+    // February 2027 has 28 days, all required. The sole agent gets 4 weekly offs (no backup).
+    expect(summary.requiredSlots).toBe(28);
+    expect(summary.filledSlots).toBe(24);
+    expect(summary.shortDays).toBe(4);
+    const offDay = offDays(entries, "solo")[0];
+    expect(summary.rows[0].days[offDay]).toEqual({ needed: 1, covered: 0, employeeIds: [] });
   });
 });

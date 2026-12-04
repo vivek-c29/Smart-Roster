@@ -5,7 +5,7 @@
 | Layer | Choice | Why |
 |---|---|---|
 | App | Next.js (App Router) + TypeScript | UI and API in one codebase, one deployment |
-| UI | Tailwind + shadcn/ui | Fast, clean components (tables, dialogs, selects) |
+| UI | Tailwind only (no component library) | A few small own components (`ui.tsx`); nothing extra to learn or explain |
 | DB | Neon Postgres via Prisma | Central shared database, free tier, quick wake-up. Prisma schema doubles as the data-model doc. |
 | Hosting | Vercel | Always-on public URL, deploys on git push |
 | Tests | Vitest | Fast unit tests for the pure engine |
@@ -23,13 +23,28 @@ src/
   app/
     page.tsx             dashboard: month picker, generate, coverage health, conflicts summary
     roster/              roster grid with Group-by (company/pod/brand/process/employee)
-    setup/               CRUD for employees, pods, brands, processes, assignments, rules, holidays, leaves
-    risk/                single-point-of-failure report (USP)
-    api/                 route handlers: roster/generate, roster/edit, changes/preview, changes/apply, ai/*
-  components/            RosterGrid, ConflictPanel, EntityTable, EntityForm, WhyPopover, ...
+    changes/             change flow: add leave -> what-if preview -> apply
+    setup/               index + setup/[entity]: CRUD for every entity, driven by setup-config.ts
+    risk/                single-point-of-failure report (USP, Phase 4)
+    api/
+      roster/            GET (saved roster + fresh conflicts), generate, edit, apply-suggestion
+      changes/           preview (what-if, saves nothing), apply (save leave + repair)
+      setup/[entity]/    POST create; [id]/ PUT update, DELETE (all auto-repair saved rosters)
+  components/
+    ui.tsx               Button, Modal, Card, SeverityBadge, ErrorText
+    EntityTable, EntityForm, SetupManager, SetupTabs   generic setup screens
+    Nav, MonthPicker, GenerateButton, ChangeFlow
+    roster/              RosterView (state + actions), RosterGrid, CellPanel (why / edit / coverage /
+                         day view), ConflictPanel (live list + one-click fixes), EmployeeCalendar
   lib/
     db.ts                Prisma client
-    load.ts              DB → engine input (EngineInput); saved roster ↔ DB
+    load.ts              DB -> engine input (EngineInput); saved roster <-> DB
+    roster-service.ts    getRosterState (load + validate + coverage), applyWithRepair (change + repair)
+    setup-config.ts      field and column definitions for every setup entity (client-safe)
+    setup-server.ts      setup rows, input checks and Prisma writes per entity
+    roster-view.ts       grid lookups and Group-by sections (client-safe)
+    labels.ts            names, colours, date formatting (client-safe)
+    api.ts / client-api.ts   { data } / { error } helpers on the server and in the browser
     engine/              PURE: no Prisma/React imports
       types.ts           shared types
       dates.ts           "YYYY-MM-DD" helpers (UTC only)
@@ -38,14 +53,16 @@ src/
       availability.ts    STEP 2: leave, comp-off, holidays per employee per day
       weeklyOff.ts       STEP 3: chooses weekly offs (cost-based: coverage, preference, fairness)
       assign.ts          STEP 4: assigns tasks per day, fills gaps with ranked backups
-      validate.ts        STEP 5: independent full check → Conflict[] with suggestions
+      validate.ts        STEP 5: independent full check -> Conflict[] with suggestions
       repair.ts          change scope, minimal re-plan, what-if preview
       risk.ts            single-point-of-failure analysis
+      coverage.ts        needed vs covered per brand-process per day (dashboard + grid)
       index.ts           public API: generateRoster, validateRoster, editEntry, applySuggestion,
-                         previewChange, repairRoster, analyzeRisk
+                         previewChange, repairRoster, analyzeRisk, coverageSummary
       __tests__/         scenario tests (fixtures.ts + engine.test.ts)
 scripts/
   check-roster.ts        dev check: run the engine on the real DB, optional --whatif
+  preview-roster.ts      dev check: HTML preview of a generated month
 ```
 
 ## Data model
@@ -131,6 +148,14 @@ who share a process with them (they may need to move their off to cover). `repai
 those people in only those weeks, keeps locked entries, prefers each person's existing off (stability),
 re-assigns tasks for those days and re-validates. **What-if** (`previewChange`) runs the same repair on
 a copy and returns new/resolved conflicts and the changed days, without saving.
+
+**Setup changes (auto-repair):** every create/update/delete in Setup goes through
+`applyWithRepair()` (`src/lib/roster-service.ts`). It loads the engine input and roster of every saved
+month *before* the write, runs the write, loads the input *after*, then calls `scopeOfChange` +
+`repairRoster` and saves the month if anything moved. No input snapshots are stored: the before/after
+load is how the engine sees what changed. Applying a leave from the Changes page and the
+`TRAIN_BACKUP` one-click fix use the same path. **Generate** always rebuilds the month from scratch
+(manual edits for that month are replaced, after a confirmation).
 
 **Manual edits:** `editEntry` sets one employee-day and locks it. It never moves other people
 automatically; the validator shows the impact and the suggestions offer one-click fixes

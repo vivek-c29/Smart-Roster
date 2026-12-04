@@ -53,4 +53,7 @@ The brief says not all information is given and asks us to state our assumptions
 14. No login or roles in the core build. Anyone with the URL acts as the operations manager.
     The approval workflow is out of scope unless time allows.
 15. All names, brands and holidays in the sample data are fictional.
-16. The demo month is **January 2027** (includes Republic Day, 26 Jan, to show holiday handling).
+16. **Changes keep rosters current.** Editing setup data (leave, rules, assignments, employees, holidays...)
+    automatically repairs every saved roster, re-planning only the affected people and weeks and keeping
+    manual edits. **Generate** rebuilds a month from scratch and replaces its manual edits (the app asks first).
+17. The demo month is **January 2027** (includes Republic Day, 26 Jan, to show holiday handling).
