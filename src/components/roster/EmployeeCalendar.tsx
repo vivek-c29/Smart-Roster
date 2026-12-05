@@ -110,11 +110,11 @@ export function EmployeeCalendar(props: Props) {
                   <span className="font-semibold">{Number(date.slice(8))}</span>
                   <span>
                     {entry.locked && "✎ "}
-                    {problems.length > 0 && <span className="text-red-600">●</span>}
+                    {problems.length > 0 && <span className="text-hard">●</span>}
                   </span>
                 </div>
                 <div className="font-medium">{style.label}</div>
-                {lookups.holidayByDate[date] && <div className="text-purple-700">{lookups.holidayByDate[date]}</div>}
+                {lookups.holidayByDate[date] && <div className="text-holiday">{lookups.holidayByDate[date]}</div>}
                 {entry.tasks.map((t) => (
                   <div key={t.brandProcessId} className={t.isBackupCover ? "font-semibold text-orange-700" : ""}>
                     {lookups.labels.bpLabel[t.brandProcessId]}

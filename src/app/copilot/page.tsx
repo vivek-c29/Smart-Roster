@@ -4,6 +4,7 @@ import { prettyMonth } from "@/lib/labels";
 import { MonthPicker } from "@/components/MonthPicker";
 import { Copilot } from "@/components/Copilot";
 import { pickMonth } from "@/lib/month";
+import { EmptyState, PageHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -13,21 +14,18 @@ export default async function CopilotPage(props: PageProps<"/copilot">) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-4">
-        <h1 className="text-2xl font-semibold">AI copilot · {prettyMonth(month)}</h1>
+      <PageHeader
+        title={`AI copilot · ${prettyMonth(month)}`}
+        description="Ask about coverage, conflicts, people or what-if changes. The AI (Gemini) answers by calling the same engine the app uses, with read-only tools, so it cannot change anything. A what-if comes back with an Apply button: you decide."
+      >
         <MonthPicker month={month} />
-      </div>
-      <p className="max-w-3xl text-sm text-gray-600">
-        Ask about coverage, conflicts, people or what-if changes. The AI (Gemini) answers by calling the same engine
-        the app uses, with read-only tools, so it cannot change anything. A what-if comes back with an Apply button:
-        you decide.
-      </p>
+      </PageHeader>
       {aiConfigured() ? (
         <Copilot month={month} />
       ) : (
-        <p className="rounded-md border border-dashed bg-white p-6 text-center text-gray-600">
+        <EmptyState>
           AI is not configured. Add <code>GEMINI_API_KEY</code> to the environment to enable the copilot.
-        </p>
+        </EmptyState>
       )}
     </div>
   );

@@ -143,7 +143,7 @@ export function RosterView(props: Props) {
           <span className="rounded border border-gray-200 px-1.5 py-0.5 font-bold text-orange-700">bold = backup cover</span>
           <span className="rounded border border-gray-200 px-1.5 py-0.5">✎ manual</span>
           <span className="rounded border border-gray-200 px-1.5 py-0.5">
-            <span className="text-red-600">●</span> conflict
+            <span className="text-hard">●</span> conflict
           </span>
         </div>
       </div>

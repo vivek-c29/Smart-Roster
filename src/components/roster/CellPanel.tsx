@@ -94,14 +94,14 @@ function EntryPanel(props: Props & { employeeId: string; date: string }) {
           {STATUS_STYLE[entry.status].label}
         </span>
         {entry.locked && <span className="rounded bg-gray-100 px-2 py-0.5 text-xs">✎ manual edit (locked)</span>}
-        {holiday && <span className="rounded bg-purple-100 px-2 py-0.5 text-xs text-purple-800">{holiday}</span>}
+        {holiday && <span className="rounded bg-holiday-soft px-2 py-0.5 text-xs text-holiday">{holiday}</span>}
         <span className="text-xs text-gray-500">
           {employee.code} · {lookups.labels.podName[employee.podId]} · max {employee.maxDailyLoad}/day
         </span>
       </div>
 
-      <div className="rounded-md bg-amber-50 p-2.5">
-        <div className="mb-0.5 text-xs font-semibold tracking-wide text-amber-800 uppercase">Why</div>
+      <div className="rounded-md bg-indigo-50 p-2.5">
+        <div className="mb-0.5 text-xs font-semibold tracking-wide text-indigo-800 uppercase">Why</div>
         <p className="text-gray-800">{entry.reason}</p>
       </div>
 
@@ -157,7 +157,7 @@ function EntryPanel(props: Props & { employeeId: string; date: string }) {
               );
             })}
             {extraTaskIds.map((id) => (
-              <label key={id} className="flex items-center gap-2 text-red-700">
+              <label key={id} className="flex items-center gap-2 text-hard">
                 <input type="checkbox" checked onChange={() => toggleTask(id)} />
                 <span>{lookups.labels.bpLabel[id]}</span>
                 <span className="text-xs">not trained</span>
@@ -222,7 +222,7 @@ function CoveragePanel(props: Props & { brandProcessId: string; date: string }) 
         >
           {lookups.labels.employeeName[id]}
         </button>
-        <span className={`text-xs ${covers ? "font-semibold text-emerald-700" : "text-gray-500"}`}>
+        <span className={`text-xs ${covers ? "font-semibold text-ok" : "text-gray-500"}`}>
           {covers ? "covering" : status.toLowerCase()}
         </span>
       </li>
@@ -235,7 +235,7 @@ function CoveragePanel(props: Props & { brandProcessId: string; date: string }) 
         {cell.needed === 0 ? (
           <span className="text-gray-500">Closed this day (operating calendar or public holiday).</span>
         ) : (
-          <span className={cell.covered >= cell.needed ? "text-emerald-700" : "font-semibold text-red-700"}>
+          <span className={cell.covered >= cell.needed ? "text-ok" : "font-semibold text-hard"}>
             {cell.covered} of {cell.needed} required covered
           </span>
         )}
@@ -282,20 +282,20 @@ function DayPanel(props: Props & { date: string }) {
 
   return (
     <>
-      {holiday && <p className="rounded bg-purple-100 px-2 py-1 text-purple-800">Public holiday: {holiday}</p>}
+      {holiday && <p className="rounded bg-holiday-soft px-2 py-1 text-holiday">Public holiday: {holiday}</p>}
       <p>
         <strong>{working.length}</strong> working · <strong>{away.length}</strong> off ·{" "}
         <strong>{openBps.length}</strong> brand-processes open ·{" "}
-        <strong className={shortBps.length > 0 ? "text-red-700" : "text-emerald-700"}>{shortBps.length} short</strong>
+        <strong className={shortBps.length > 0 ? "text-hard" : "text-ok"}>{shortBps.length} short</strong>
       </p>
       {shortBps.length > 0 && (
         <div>
-          <div className="mb-1 text-xs font-semibold text-red-700 uppercase">Not fully covered</div>
+          <div className="mb-1 text-xs font-semibold text-hard uppercase">Not fully covered</div>
           <ul className="space-y-0.5">
             {shortBps.map((id) => (
               <li key={id}>
                 <button
-                  className="text-red-700 hover:underline"
+                  className="text-hard hover:underline"
                   onClick={() => props.onSelect({ kind: "coverage", brandProcessId: id, date })}
                 >
                   {lookups.labels.bpLabel[id]} ({lookups.coverageByBp[id].days[date].covered}/

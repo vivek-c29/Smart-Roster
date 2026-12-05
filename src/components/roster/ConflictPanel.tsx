@@ -61,7 +61,7 @@ export function ConflictItem(props: ItemProps) {
         <button
           onClick={explain}
           disabled={explaining}
-          className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-purple-700 hover:underline disabled:cursor-wait disabled:opacity-70"
+          className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700 hover:underline disabled:cursor-wait disabled:opacity-70"
         >
           {explaining ? (
             <>
@@ -73,7 +73,7 @@ export function ConflictItem(props: ItemProps) {
         </button>
       )}
       {explanation !== null && (
-        <div className="mt-1 rounded bg-purple-50 p-2 text-xs text-gray-800">
+        <div className="mt-1 rounded bg-indigo-50 p-2 text-xs text-gray-800">
           <SimpleMarkdown text={explanation} />
         </div>
       )}

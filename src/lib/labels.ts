@@ -41,10 +41,10 @@ export function makeLabels(input: EngineInput): Labels {
 /** Short cell text and Tailwind colours for each day status. */
 export const STATUS_STYLE: Record<DayStatus, { short: string; label: string; className: string }> = {
   WORK: { short: "", label: "Working", className: "bg-white text-gray-800" },
-  WEEKLY_OFF: { short: "OFF", label: "Weekly off", className: "bg-sky-100 text-sky-800" },
-  LEAVE: { short: "LV", label: "Leave", className: "bg-amber-200 text-amber-900" },
-  HOLIDAY: { short: "HOL", label: "Public holiday", className: "bg-purple-100 text-purple-800" },
-  COMP_OFF: { short: "CO", label: "Comp-off", className: "bg-emerald-100 text-emerald-800" },
+  WEEKLY_OFF: { short: "OFF", label: "Weekly off", className: "bg-off-soft text-off" },
+  LEAVE: { short: "LV", label: "Leave", className: "bg-leave-soft text-leave" },
+  HOLIDAY: { short: "HOL", label: "Public holiday", className: "bg-holiday-soft text-holiday" },
+  COMP_OFF: { short: "CO", label: "Comp-off", className: "bg-teal-100 text-teal-800" },
 };
 
 /** "2027-01-26" -> "Tue 26 Jan" (computed in UTC so there are no timezone surprises). */

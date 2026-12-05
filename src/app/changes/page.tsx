@@ -6,6 +6,7 @@ import { makeLabels, prettyMonth } from "@/lib/labels";
 import { MonthPicker } from "@/components/MonthPicker";
 import { ChangeFlow } from "@/components/ChangeFlow";
 import { pickMonth } from "@/lib/month";
+import { EmptyState, PageHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -24,19 +25,16 @@ export default async function ChangesPage(props: PageProps<"/changes">) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-4">
-        <h1 className="text-2xl font-semibold">Handle a change · {prettyMonth(month)}</h1>
+      <PageHeader
+        title={`Handle a change · ${prettyMonth(month)}`}
+        description="Someone calls in sick or books leave after the roster is out. Preview the impact first: the engine re-plans only the affected people and weeks, picks ranked backups (same pod, trained, lowest load), and tells you if a brand would still be short. Then apply it in one click."
+      >
         <MonthPicker month={month} />
-      </div>
-      <p className="max-w-3xl text-sm text-gray-600">
-        Someone calls in sick or books leave after the roster is out. Preview the impact first: the engine re-plans only
-        the affected people and weeks, picks ranked backups (same pod, trained, lowest load), and tells you if a brand
-        would still be short. Then apply it in one click.
-      </p>
+      </PageHeader>
       {roster === null ? (
-        <p className="rounded-md border border-dashed bg-white p-6 text-center text-gray-600">
+        <EmptyState>
           No roster for {prettyMonth(month)} yet. <Link href={`/?month=${month}`} className="text-indigo-700 underline">Generate it first</Link>.
-        </p>
+        </EmptyState>
       ) : (
         <ChangeFlow month={month} employees={employees} employeeNames={labels.employeeName} bpLabels={labels.bpLabel} />
       )}

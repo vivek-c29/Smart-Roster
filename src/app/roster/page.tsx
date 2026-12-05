@@ -10,6 +10,7 @@ import { RosterView } from "@/components/roster/RosterView";
 import { DownloadButton } from "@/components/DownloadButton";
 import { aiConfigured } from "@/lib/ai/gemini";
 import { pickMonth } from "@/lib/month";
+import { EmptyState, PageHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -26,11 +27,10 @@ export default async function RosterPage(props: PageProps<"/roster">) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-4">
-        <h1 className="text-2xl font-semibold">Roster · {prettyMonth(month)}</h1>
+      <PageHeader title={`Roster · ${prettyMonth(month)}`}>
         <MonthPicker month={month} />
         {state.version !== null && <span className="text-sm text-gray-500">version {state.version}</span>}
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {state.entries !== null && (
             <>
               <DownloadButton
@@ -49,15 +49,13 @@ export default async function RosterPage(props: PageProps<"/roster">) {
             Add leave (what-if) →
           </Link>
         </div>
-      </div>
+      </PageHeader>
 
       {state.entries === null || state.coverage === null ? (
-        <div className="rounded-lg border border-dashed border-gray-300 bg-white p-10 text-center">
-          <p className="mb-4 text-gray-600">No roster for {prettyMonth(month)} yet.</p>
-          <div className="flex justify-center">
-            <GenerateButton month={month} hasRoster={false} />
-          </div>
-        </div>
+        <EmptyState>
+          <p className="mb-4">No roster for {prettyMonth(month)} yet.</p>
+          <GenerateButton month={month} hasRoster={false} />
+        </EmptyState>
       ) : (
         <RosterView
           month={month}

@@ -6,6 +6,7 @@ import { analyzeRisk, employeeImpact } from "@/lib/engine";
 import { makeLabels } from "@/lib/labels";
 import { RiskView } from "@/components/RiskView";
 import { currentMonth } from "@/lib/month";
+import { PageHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -28,14 +29,10 @@ export default async function RiskPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Risk report</h1>
-        <p className="max-w-3xl text-sm text-gray-600">
-          Where is the team one absence away from a gap? This checks who is trained on each brand-process against how
-          many people it needs, and suggests who to cross-train (same pod, fewest current assignments). Training someone
-          adds a BACKUP assignment and repairs saved rosters automatically.
-        </p>
-      </div>
+      <PageHeader
+        title="Risk report"
+        description="Where is the team one absence away from a gap? This checks who is trained on each brand-process against how many people it needs, and suggests who to cross-train (same pod, fewest current assignments). Training someone adds a BACKUP assignment and repairs saved rosters automatically."
+      />
       <RiskView
         risks={risks}
         impacts={impacts}

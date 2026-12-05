@@ -4,7 +4,7 @@ import { getRosterState } from "@/lib/roster-service";
 import { fairnessReport } from "@/lib/engine";
 import { WEEKDAY_NAMES, makeLabels, prettyMonth } from "@/lib/labels";
 import { MonthPicker } from "@/components/MonthPicker";
-import { Card } from "@/components/ui";
+import { Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { pickMonth } from "@/lib/month";
 
 export const dynamic = "force-dynamic";
@@ -16,20 +16,19 @@ export default async function FairnessPage(props: PageProps<"/fairness">) {
   const labels = makeLabels(state.input);
 
   const header = (
-    <div className="flex flex-wrap items-center gap-4">
-      <h1 className="text-2xl font-semibold">Fairness · {prettyMonth(month)}</h1>
+    <PageHeader title={`Fairness · ${prettyMonth(month)}`}>
       <MonthPicker month={month} />
-    </div>
+    </PageHeader>
   );
 
   if (!state.entries) {
     return (
       <div className="space-y-4">
         {header}
-        <p className="rounded-md border border-dashed bg-white p-6 text-center text-gray-600">
+        <EmptyState>
           No roster for {prettyMonth(month)} yet.{" "}
           <Link href={`/?month=${month}`} className="text-indigo-700 underline">Generate it first</Link>.
-        </p>
+        </EmptyState>
       </div>
     );
   }
@@ -62,22 +61,10 @@ export default async function FairnessPage(props: PageProps<"/fairness">) {
       </p>
 
       <div className="grid gap-3 md:grid-cols-4">
-        <Card>
-          <div className="text-3xl font-semibold">{report.averageSundayOffs}</div>
-          <div className="text-sm text-gray-600">Average Sunday offs (people who want Sundays)</div>
-        </Card>
-        <Card>
-          <div className="text-3xl font-semibold">{report.minSundayOffs} – {report.maxSundayOffs}</div>
-          <div className="text-sm text-gray-600">Fewest – most Sunday offs (same group)</div>
-        </Card>
-        <Card>
-          <div className="text-3xl font-semibold">{prefPct}%</div>
-          <div className="text-sm text-gray-600">Weekly offs on a preferred day ({prefHonoured}/{prefOffs})</div>
-        </Card>
-        <Card>
-          <div className="text-3xl font-semibold">{avgBackup.toFixed(1)}</div>
-          <div className="text-sm text-gray-600">Average backup-cover days per person</div>
-        </Card>
+        <StatCard value={report.averageSundayOffs} label="Average Sunday offs (people who want Sundays)" />
+        <StatCard value={`${report.minSundayOffs} – ${report.maxSundayOffs}`} label="Fewest – most Sunday offs (same group)" />
+        <StatCard value={`${prefPct}%`} label={`Weekly offs on a preferred day (${prefHonoured}/${prefOffs})`} />
+        <StatCard value={avgBackup.toFixed(1)} label="Average backup-cover days per person" />
       </div>
 
       <Card>
@@ -105,8 +92,8 @@ export default async function FairnessPage(props: PageProps<"/fairness">) {
                 // Highlight people at least 1.5 Sundays away from the team average.
                 // Only for people who want Sundays off; others asked for a different day.
                 let diffClass = "text-gray-500";
-                if (row.sundayDiff !== null && row.sundayDiff <= -1.5) diffClass = "font-semibold text-red-700";
-                if (row.sundayDiff !== null && row.sundayDiff >= 1.5) diffClass = "font-semibold text-sky-700";
+                if (row.sundayDiff !== null && row.sundayDiff <= -1.5) diffClass = "font-semibold text-hard";
+                if (row.sundayDiff !== null && row.sundayDiff >= 1.5) diffClass = "font-semibold text-off";
                 const highBackup = row.backupCovers >= avgBackup * 2 && row.backupCovers >= 4;
                 return (
                   <tr key={row.employeeId} className="border-t border-gray-100">
