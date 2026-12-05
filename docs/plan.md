@@ -57,22 +57,25 @@ Requirement IDs refer to `docs/requirements.md`.
       saved roster actually did; comp-offs earned last month carry over as INFO reminders; saving a
       month repairs the next saved month. 6 new tests (27 total)
 
-## Phase 4b: Hardening (optional, ~1.5–2 h). Start ONLY after Phases 1–4 are done
+## Phase 4b: Hardening (done 2026-12-05)
 Found in the engine review (benchmark and details in `docs/architecture.md` → "Performance and known
-limitations"). Not required by the brief. If there is no time, skip it and describe both items as
-future work in README answers 7 and 8 instead.
-- [ ] H1 **Speed: build lookups once instead of scanning everyone** (~1 h). Index "who covers
-      brand-process X on date Y", leaves by employee, overrides by brand-process and employees by pod,
-      then use them in `validate.ts` (coverage check), `assign.ts` (`countCovering`), `weeklyOff.ts`
-      (pod crowding), `context.ts` (`approvedLeaveOn`) and `calendar.ts` (`requiredStaff`).
-      Pure refactor: same output. All tests must still pass, plus a test that the output is identical
-      before and after. Target: 1,000 employees in under 1 s (now about 35 s, projected).
-- [ ] H2 **Rule: max consecutive working days** (~30–45 min). Today, an off on Monday one week and
-      Sunday the next means 12 days in a row. Add a configurable limit (default 6) as a cost in
-      `weeklyOff.ts` and a HARD check in `validate.ts`, and update `docs/assumptions.md` (#1) to say
-      it is now enforced. Add a test.
-- [ ] H3 Re-run the benchmark (synthetic 32 / 100 / 200 / 400 / 1,000 employees) and put the
-      before/after table in the README (answer 7).
+limitations"). Scope agreed with the owner: benchmark up to 400 employees only (no 1,000).
+- [x] Step 0: `scripts/benchmark.ts` + `engine/__tests__/synthetic.ts` (made-up company of any size),
+      "before" numbers recorded, and `same-output.test.ts` (output hashes) added before refactoring
+- [x] H1 **Speed: lookup tables built once instead of scanning everyone** (`context.ts`: leaves by
+      employee, overrides by brand-process, employees by pod, last month by employee, remembered
+      `requiredStaff`; one-pass "who covers X on day Y" in `validate.ts` and `assign.ts`; the
+      "move weekly off" suggestion no longer copies the whole roster). Output identical (hashes unchanged,
+      plus old-vs-new on the real DB). 400 employees: 18.2 s → 0.49 s.
+- [x] H1b **Database side:** load only the month's leaves and the look-back window's holidays; a leave or
+      holiday change repairs only the saved months around its dates (plus the month after)
+- [x] H2 **Rule: max working days in a row** (`engine/streak.ts`): +100 cost per day over the limit in
+      `weeklyOff.ts`, HARD `TOO_MANY_DAYS_IN_A_ROW` in the validator (counts last month too), repair also
+      re-plans the week after, and "closest day before the preferred day" so Sunday rotation still works.
+      Limit in a new `RosterSettings` table, editable on the Setup page. **Default 10, not 6** (owner's
+      decision after measuring: 6 raised January 2027 from 2 to 17 HARD conflicts). 3 new tests (33 total).
+- [x] H3 Benchmark re-run (32 / 100 / 200 / 400): 400 employees 18.2 s → 0.67 s with H2 included.
+      Table in `docs/architecture.md` and README answer 7.
 
 ## Phase 5: Ship (~2 h)
 - [x] Final deploy and smoke test on the live URL (fresh browser)

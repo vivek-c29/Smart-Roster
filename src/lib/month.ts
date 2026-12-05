@@ -53,3 +53,19 @@ export async function pickMonth(value: string | string[] | undefined): Promise<M
   if (savedMonths.length > 0) return savedMonths[savedMonths.length - 1];
   return next;
 }
+
+/**
+ * The saved-roster months a dated change (a leave, a holiday) can affect: every month from
+ * startDate to endDate, plus the month after, because each month looks back at the previous one
+ * (split week, comp-offs). "2027-01-30".."2027-02-02" -> ["2027-01", "2027-02", "2027-03"].
+ */
+export function monthsAround(startDate: string, endDate: string): MonthStr[] {
+  const months: MonthStr[] = [];
+  let month = startDate.slice(0, 7);
+  const last = nextMonthOf(endDate.slice(0, 7));
+  while (month <= last) {
+    months.push(month);
+    month = nextMonthOf(month);
+  }
+  return months;
+}

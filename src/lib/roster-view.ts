@@ -33,7 +33,13 @@ export type RosterLookups = {
 };
 
 // Conflicts that are about one person's day (shown as a red dot on that employee's cell).
-const EMPLOYEE_CONFLICT_TYPES: ConflictType[] = ["OVERLOAD", "WORKING_ON_LEAVE", "NOT_TRAINED", "PENDING_LEAVE"];
+const EMPLOYEE_CONFLICT_TYPES: ConflictType[] = [
+  "OVERLOAD",
+  "WORKING_ON_LEAVE",
+  "NOT_TRAINED",
+  "PENDING_LEAVE",
+  "TOO_MANY_DAYS_IN_A_ROW",
+];
 
 export function entryKey(id: string, date: string): string {
   return `${id}|${date}`;

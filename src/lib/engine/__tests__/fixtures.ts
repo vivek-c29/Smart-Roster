@@ -20,6 +20,7 @@ export function emptyInput(month = "2027-02"): EngineInput {
     assignments: [],
     holidays: [],
     leaves: [],
+    rules: { maxConsecutiveWorkDays: 10 },
   };
 }
 

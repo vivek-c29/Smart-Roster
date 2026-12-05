@@ -16,7 +16,7 @@ import { addDays, formatDay, monthDates } from "./dates";
 import type { Week } from "./calendar";
 import type { EngineContext, Plan } from "./context";
 import { planKey } from "./context";
-import type { Conflict, DateStr, EngineInput, RosterEntry } from "./types";
+import type { Conflict, DateStr, RosterEntry } from "./types";
 
 /** How long a comp-off stays valid, in days (assumption 7). */
 export const COMP_OFF_VALID_DAYS = 30;
@@ -40,20 +40,23 @@ function earlierDaysOf(week: Week): DateStr[] {
   return days;
 }
 
-/** The previous month's saved entries for one employee in this week (empty if not saved). */
-export function previousEntriesInWeek(input: EngineInput, employeeId: string, week: Week): RosterEntry[] {
+/**
+ * The previous month's saved entries for one employee in this week (empty if not saved).
+ * `previousOfEmployee` is that person's list from ctx.previousByEmployee (or groupByEmployee).
+ */
+export function previousEntriesInWeek(previousOfEmployee: RosterEntry[], week: Week): RosterEntry[] {
   const found: RosterEntry[] = [];
-  if (!startsLastMonth(week) || !input.previousEntries) return found;
+  if (!startsLastMonth(week)) return found;
   const earlierDays = earlierDaysOf(week);
-  for (const entry of input.previousEntries) {
-    if (entry.employeeId === employeeId && earlierDays.includes(entry.date)) found.push(entry);
+  for (const entry of previousOfEmployee) {
+    if (earlierDays.includes(entry.date)) found.push(entry);
   }
   return found;
 }
 
 /** Did the previous month already give this employee the weekly off of this (split) week? */
-export function previousWeekState(input: EngineInput, employeeId: string, week: Week): PreviousWeekState {
-  const entries = previousEntriesInWeek(input, employeeId, week);
+export function previousWeekState(previousOfEmployee: RosterEntry[], week: Week): PreviousWeekState {
+  const entries = previousEntriesInWeek(previousOfEmployee, week);
   if (entries.length === 0) return "UNKNOWN";
   for (const entry of entries) {
     if (entry.status === "WEEKLY_OFF") return "GAVE_OFF";
@@ -64,7 +67,7 @@ export function previousWeekState(input: EngineInput, employeeId: string, week: 
 /** Must THIS month give the employee a weekly off in this week? */
 export function weekNeedsOff(ctx: EngineContext, employeeId: string, week: Week): boolean {
   if (!startsLastMonth(week)) return week.getsWeeklyOff; // full week, or the split week at the month's end
-  const state = previousWeekState(ctx.input, employeeId, week);
+  const state = previousWeekState(ctx.previousByEmployee[employeeId] ?? [], week);
   if (state === "GAVE_OFF") return false;
   if (state === "NO_OFF") return true;
   return week.getsWeeklyOff; // previous month not saved: the 4-day rule
@@ -78,16 +81,16 @@ export function weekNeedsOff(ctx: EngineContext, employeeId: string, week: Week)
  * The newest unpaid holidays are reported.
  */
 export function checkCarriedCompOffs(ctx: EngineContext, plan: Plan, out: Conflict[]): void {
-  const previous = ctx.input.previousEntries;
-  if (!previous || previous.length === 0) return;
+  if (!ctx.input.previousEntries || ctx.input.previousEntries.length === 0) return;
   const monthStart = monthDates(ctx.input.month)[0];
   const thisMonthDates = monthDates(ctx.input.month);
 
   for (const employee of ctx.employees) {
+    const previous = ctx.previousByEmployee[employee.id] ?? []; // this person's entries only
     // Holidays this person worked last month, still valid on the 1st of this month.
     const earned: DateStr[] = [];
     for (const entry of previous) {
-      if (entry.employeeId !== employee.id || entry.status !== "WORK") continue;
+      if (entry.status !== "WORK") continue;
       if (!ctx.holidayNameByDate[entry.date]) continue;
       if (addDays(entry.date, COMP_OFF_VALID_DAYS) < monthStart) continue;
       earned.push(entry.date);
@@ -99,7 +102,7 @@ export function checkCarriedCompOffs(ctx: EngineContext, plan: Plan, out: Confli
     // Comp-off days taken since then, last month and this month.
     let taken = 0;
     for (const entry of previous) {
-      if (entry.employeeId === employee.id && entry.status === "COMP_OFF" && entry.date > firstEarned) taken++;
+      if (entry.status === "COMP_OFF" && entry.date > firstEarned) taken++;
     }
     for (const date of thisMonthDates) {
       const entry = plan[planKey(employee.id, date)];

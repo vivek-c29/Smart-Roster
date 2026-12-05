@@ -3,6 +3,7 @@
 import type {
   Brand,
   BrandProcess,
+  CoverageOverride,
   DateStr,
   Employee,
   EngineInput,
@@ -27,6 +28,20 @@ export type EngineContext = {
   backupBpIdsByEmployee: Record<string, string[]>;
   /** brand-processes of active brands only */
   activeBrandProcesses: BrandProcess[];
+
+  // Speed indexes (Phase 4b H1): answer a question with one lookup instead of scanning a whole list.
+  /** employeeId -> that person's leaves (all statuses) */
+  leavesByEmployee: Record<string, Leave[]>;
+  /** brandProcessId -> its coverage overrides */
+  overridesByBp: Record<string, CoverageOverride[]>;
+  /** podId -> active employees in that pod, sorted by code */
+  employeesByPod: Record<string, Employee[]>;
+  /** employeeId -> last month's saved entries (cross-month continuity) */
+  previousByEmployee: Record<string, RosterEntry[]>;
+  /** last month's saved entries keyed like the Plan ("employeeId|date") */
+  previousPlan: Plan;
+  /** "brandProcessId|date" -> people needed. Filled the first time each pair is asked (see requiredStaff). */
+  requiredCache: Record<string, number>;
 };
 
 export function buildContext(input: EngineInput): EngineContext {
@@ -78,6 +93,24 @@ export function buildContext(input: EngineInput): EngineContext {
     }
   }
 
+  const leavesByEmployee: Record<string, Leave[]> = {};
+  for (const leave of input.leaves) {
+    if (!leavesByEmployee[leave.employeeId]) leavesByEmployee[leave.employeeId] = [];
+    leavesByEmployee[leave.employeeId].push(leave);
+  }
+
+  const overridesByBp: Record<string, CoverageOverride[]> = {};
+  for (const o of input.overrides) {
+    if (!overridesByBp[o.brandProcessId]) overridesByBp[o.brandProcessId] = [];
+    overridesByBp[o.brandProcessId].push(o);
+  }
+
+  const employeesByPod: Record<string, Employee[]> = {};
+  for (const e of employees) {
+    if (!employeesByPod[e.podId]) employeesByPod[e.podId] = [];
+    employeesByPod[e.podId].push(e);
+  }
+
   return {
     input,
     employees,
@@ -91,7 +124,23 @@ export function buildContext(input: EngineInput): EngineContext {
     primaryBpIdsByEmployee,
     backupBpIdsByEmployee,
     activeBrandProcesses,
+    leavesByEmployee,
+    overridesByBp,
+    employeesByPod,
+    previousByEmployee: groupByEmployee(input.previousEntries ?? []),
+    previousPlan: planFromEntries(input.previousEntries ?? []),
+    requiredCache: {},
   };
+}
+
+/** Group roster entries by employee, keeping their order. */
+export function groupByEmployee(entries: RosterEntry[]): Record<string, RosterEntry[]> {
+  const groups: Record<string, RosterEntry[]> = {};
+  for (const entry of entries) {
+    if (!groups[entry.employeeId]) groups[entry.employeeId] = [];
+    groups[entry.employeeId].push(entry);
+  }
+  return groups;
 }
 
 /** "Glowify · CS" */
@@ -117,16 +166,16 @@ export function trainedIds(ctx: EngineContext, brandProcessId: string): string[]
 
 /** An approved leave covering this date, if any. */
 export function approvedLeaveOn(ctx: EngineContext, employeeId: string, date: DateStr): Leave | null {
-  for (const leave of ctx.input.leaves) {
-    if (leave.employeeId !== employeeId || leave.status !== "APPROVED") continue;
+  for (const leave of ctx.leavesByEmployee[employeeId] ?? []) {
+    if (leave.status !== "APPROVED") continue;
     if (date >= leave.startDate && date <= leave.endDate) return leave;
   }
   return null;
 }
 
 export function pendingLeaveOn(ctx: EngineContext, employeeId: string, date: DateStr): Leave | null {
-  for (const leave of ctx.input.leaves) {
-    if (leave.employeeId !== employeeId || leave.status !== "PENDING") continue;
+  for (const leave of ctx.leavesByEmployee[employeeId] ?? []) {
+    if (leave.status !== "PENDING") continue;
     if (date >= leave.startDate && date <= leave.endDate) return leave;
   }
   return null;

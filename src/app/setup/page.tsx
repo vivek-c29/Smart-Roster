@@ -3,11 +3,13 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { ENTITIES, type EntityKey } from "@/lib/setup-config";
 import { SetupTabs } from "@/components/SetupTabs";
+import { RosterRulesForm } from "@/components/RosterRulesForm";
+import { DEFAULT_MAX_CONSECUTIVE_WORK_DAYS } from "@/lib/engine/streak";
 
 export const dynamic = "force-dynamic";
 
 export default async function SetupHome() {
-  const [pods, employees, processes, brands, bps, overrides, assignments, holidays, leaves] = await Promise.all([
+  const [pods, employees, processes, brands, bps, overrides, assignments, holidays, leaves, settings] = await Promise.all([
     prisma.pod.count(),
     prisma.employee.count(),
     prisma.process.count(),
@@ -17,6 +19,7 @@ export default async function SetupHome() {
     prisma.assignment.count(),
     prisma.holiday.count(),
     prisma.leave.count(),
+    prisma.rosterSettings.findUnique({ where: { id: "default" } }),
   ]);
   const counts: Record<EntityKey, number> = {
     pods,
@@ -38,6 +41,9 @@ export default async function SetupHome() {
         repairs any generated roster (only the affected people and weeks are re-planned).
       </p>
       <SetupTabs current={null} />
+      <RosterRulesForm
+        maxConsecutiveWorkDays={settings ? settings.maxConsecutiveWorkDays : DEFAULT_MAX_CONSECUTIVE_WORK_DAYS}
+      />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {ENTITIES.map((entity) => (
           <Link

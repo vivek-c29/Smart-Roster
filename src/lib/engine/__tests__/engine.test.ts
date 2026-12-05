@@ -8,6 +8,7 @@ import {
   editEntry,
   generateRoster,
   previewChange,
+  validateRoster,
   type RosterEntry,
 } from "../index";
 import { monthWeeks, requiredStaff } from "../calendar";
@@ -553,5 +554,82 @@ describe("cross-month continuity", () => {
     expect(carried[0].employeeIds).toEqual(["asha"]);
     expect(carried[0].severity).toBe("INFO");
     expect(carried[0].message).toContain("valid until Fri 14 May");
+  });
+});
+
+describe("max working days in a row", () => {
+  function maxStreak(entries: RosterEntry[], employeeId: string): number {
+    let best = 0;
+    let run = 0;
+    for (const e of entries.filter((x) => x.employeeId === employeeId)) {
+      run = e.status === "WORK" ? run + 1 : 0;
+      if (run > best) best = run;
+    }
+    return best;
+  }
+
+  it("flags Monday off then Sunday off the next week (12 days in a row)", () => {
+    const input = emptyInput(); // February 2027 starts on a Monday
+    addEmployee(input, "solo");
+    addBrandProcess(input, "bp", { weekdays: ALL_DAYS });
+    assign(input, "solo", "bp", "PRIMARY");
+    const offs = ["2027-02-01", "2027-02-14", "2027-02-21", "2027-02-28"];
+    const entries: RosterEntry[] = [];
+    for (let day = 1; day <= 28; day++) {
+      const date = `2027-02-${String(day).padStart(2, "0")}`;
+      const off = offs.includes(date);
+      entries.push({
+        employeeId: "solo",
+        date,
+        status: off ? "WEEKLY_OFF" : "WORK",
+        reason: "test",
+        locked: false,
+        tasks: off ? [] : [{ brandProcessId: "bp", isBackupCover: false }],
+      });
+    }
+    const streak = validateRoster(input, entries).find((c) => c.type === "TOO_MANY_DAYS_IN_A_ROW");
+    expect(streak?.severity).toBe("HARD");
+    expect(streak?.message).toContain("12 days in a row");
+    expect(streak?.date).toBe("2027-02-12"); // the 11th working day, the first one over the limit of 10
+  });
+
+  it("the generator keeps every run within the limit, even a strict one", () => {
+    // Four Sunday-preferrers on one process that needs 1, with a strict limit of 6.
+    const input = emptyInput();
+    input.rules.maxConsecutiveWorkDays = 6;
+    for (const id of ["a", "b", "c", "d"]) {
+      addEmployee(input, id, { preferredOffDays: [0] });
+      assign(input, id, "shared", "PRIMARY");
+    }
+    addBrandProcess(input, "shared", { weekdays: ALL_DAYS, minStaff: 1 });
+    const { entries, conflicts } = generateRoster(input);
+    expect(conflicts.some((c) => c.type === "TOO_MANY_DAYS_IN_A_ROW")).toBe(false);
+    for (const id of ["a", "b", "c", "d"]) expect(maxStreak(entries, id)).toBeLessThanOrEqual(6);
+  });
+
+  it("counts a run that started last month", () => {
+    // Asha worked 21-30 April (10 days, off on the 20th). May 2027 starts on a Saturday.
+    const input = emptyInput("2027-05");
+    addEmployee(input, "asha");
+    addEmployee(input, "ben");
+    addBrandProcess(input, "bp", { weekdays: ALL_DAYS });
+    assign(input, "asha", "bp", "PRIMARY");
+    assign(input, "ben", "bp", "PRIMARY");
+    const april: RosterEntry[] = [];
+    for (let day = 20; day <= 30; day++) {
+      april.push({ employeeId: "asha", date: `2027-04-${day}`, status: day === 20 ? "WEEKLY_OFF" : "WORK", reason: "April", locked: false, tasks: [] });
+      april.push({ employeeId: "ben", date: `2027-04-${day}`, status: day === 28 ? "WEEKLY_OFF" : "WORK", reason: "April", locked: false, tasks: [] });
+    }
+    input.previousEntries = april;
+
+    // A Sunday 2 May off would be the 12th day; the limit of 10 makes Saturday 1 May the off.
+    const { entries } = generateRoster(input);
+    expect(entryOf(entries, "asha", "2027-05-01").status).toBe("WEEKLY_OFF");
+
+    // If the manager makes her work on 1 May, the validator reports the run that began in April.
+    const edited = editEntry(input, entries, { employeeId: "asha", date: "2027-05-01", status: "WORK" });
+    const streak = edited.conflicts.find((c) => c.type === "TOO_MANY_DAYS_IN_A_ROW");
+    expect(streak?.id).toBe("TOO_MANY_DAYS_IN_A_ROW|asha|2027-04-21");
+    expect(streak?.date).toBe("2027-05-01");
   });
 });

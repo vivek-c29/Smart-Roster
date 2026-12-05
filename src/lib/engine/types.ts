@@ -67,6 +67,11 @@ export type Leave = {
   status: LeaveStatus;
 };
 
+/** Company-wide roster rules (one row in the database, edited on the Setup page). */
+export type RosterRules = {
+  maxConsecutiveWorkDays: number; // HARD: at most this many working days in a row (default 10)
+};
+
 /** Everything the engine needs to plan one month. */
 export type EngineInput = {
   month: MonthStr;
@@ -79,6 +84,7 @@ export type EngineInput = {
   assignments: Assignment[];
   holidays: Holiday[];
   leaves: Leave[];
+  rules: RosterRules;
   // The previous month's saved roster for the ~31 days before this month (cross-month continuity).
   // Empty or missing when the previous month has not been generated.
   previousEntries?: RosterEntry[];
@@ -113,7 +119,8 @@ export type ConflictType =
   | "PREFERENCE_OVERRIDDEN" // weekly off moved away from the preferred day
   | "HOLIDAY_WORKED" // worked a public holiday (earns a comp-off)
   | "PENDING_LEAVE" // a pending leave request falls on a working day
-  | "COMP_OFF_CARRIED"; // a comp-off earned last month that has not been taken yet
+  | "COMP_OFF_CARRIED" // a comp-off earned last month that has not been taken yet
+  | "TOO_MANY_DAYS_IN_A_ROW"; // more working days in a row than the rules allow
 
 export type SuggestionKind =
   | "ASSIGN_BACKUP" // a trained, working colleague can take this

@@ -30,11 +30,13 @@ export function assignTasks(ctx: EngineContext, plan: Plan, dates: DateStr[]): v
       }
     }
 
-    // b) Fill shortages with backups.
+    // b) Fill shortages with backups. Count who covers each process today ONCE, then keep the
+    //    count up to date as backups are added (instead of re-counting the whole team each time).
+    const coveringCount = coverCountsOn(ctx, plan, date);
     for (const bp of ctx.activeBrandProcesses) {
       const needed = requiredStaff(ctx, bp.id, date);
       if (needed === 0) continue;
-      let covering = countCovering(ctx, plan, bp.id, date);
+      let covering = coveringCount[bp.id] ?? 0;
       while (covering < needed) {
         const backupId = pickBackup(ctx, plan, bp.id, date, backupCovers);
         if (!backupId) break; // nobody available: the validator will flag the gap
@@ -42,6 +44,7 @@ export function assignTasks(ctx: EngineContext, plan: Plan, dates: DateStr[]): v
         backupCovers[backupId] = (backupCovers[backupId] ?? 0) + 1;
         covering++;
       }
+      coveringCount[bp.id] = covering;
     }
 
     // c) Write the reason for every working entry.
@@ -53,15 +56,24 @@ export function assignTasks(ctx: EngineContext, plan: Plan, dates: DateStr[]): v
   }
 }
 
-/** How many people are covering a brand-process on a date. */
-export function countCovering(ctx: EngineContext, plan: Plan, bpId: string, date: DateStr): number {
-  let count = 0;
+/** For one date: brandProcessId -> how many working people cover it. One pass over the team. */
+export function coverCountsOn(ctx: EngineContext, plan: Plan, date: DateStr): Record<string, number> {
+  const counts: Record<string, number> = {};
   for (const employee of ctx.employees) {
     const entry = plan[planKey(employee.id, date)];
     if (!entry || entry.status !== "WORK") continue;
-    if (entry.tasks.some((t) => t.brandProcessId === bpId)) count++;
+    for (const bpId of uniqueBpIds(entry)) counts[bpId] = (counts[bpId] ?? 0) + 1;
   }
-  return count;
+  return counts;
+}
+
+/** The brand-processes in an entry's tasks, each once (a manual edit could list one twice). */
+export function uniqueBpIds(entry: RosterEntry): string[] {
+  const ids: string[] = [];
+  for (const task of entry.tasks) {
+    if (!ids.includes(task.brandProcessId)) ids.push(task.brandProcessId);
+  }
+  return ids;
 }
 
 /** The best trained, working colleague with spare capacity, or null. */
@@ -103,8 +115,9 @@ export function pickBackup(
 /** Backup covers already in the plan outside the dates being (re)assigned. */
 function countBackupCovers(ctx: EngineContext, plan: Plan, dates: DateStr[]): Record<string, number> {
   const counts: Record<string, number> = {};
+  const beingAssigned = new Set(dates);
   for (const entry of Object.values(plan)) {
-    if (dates.includes(entry.date) && !entry.locked) continue;
+    if (beingAssigned.has(entry.date) && !entry.locked) continue;
     for (const task of entry.tasks) {
       if (task.isBackupCover) counts[entry.employeeId] = (counts[entry.employeeId] ?? 0) + 1;
     }

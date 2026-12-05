@@ -65,16 +65,19 @@ src/
       validate.ts        STEP 5: independent full check -> Conflict[] with suggestions
       repair.ts          change scope, minimal re-plan, what-if preview
       continuity.ts      cross-month: split-week weekly off and comp-offs carried from last month
+      streak.ts          max working days in a row: workStreakBefore (generator) + checkWorkStreaks (validator)
       risk.ts            single-point-of-failure analysis (per brand-process) + employeeImpact (per person)
       coverage.ts        needed vs covered per brand-process per day (dashboard + grid)
       fairness.ts        fairness report per employee (USP 5)
       index.ts           public API: generateRoster, validateRoster, editEntry, applySuggestion,
                          previewChange, repairRoster, analyzeRisk, employeeImpact, coverageSummary, fairnessReport
-      __tests__/         scenario tests (fixtures.ts + engine.test.ts)
+      __tests__/         scenario tests (fixtures.ts + engine.test.ts), synthetic.ts (made-up company of any
+                         size) + same-output.test.ts (output hashes: safety net for speed refactors)
 scripts/
   check-roster.ts        dev check: run the engine on the real DB, optional --whatif
   preview-roster.ts      dev check: HTML preview of a generated month
   fairness-check.ts      dev check: conflict and fairness totals for a month
+  benchmark.ts           dev check: speed for 32 / 100 / 200 / 400 made-up employees (no database)
 ```
 
 ## Data model
@@ -90,6 +93,7 @@ BrandProcess 1──* CoverageOverride             (min staff on a date or weekd
 Employee 1──* Leave                            (PLANNED | SICK | COMP_OFF, status)
 Holiday                                        (company-wide dates)
 Roster 1──* RosterEntry 1──* RosterTask *──1 BrandProcess
+RosterSettings                                 (one row: company-wide rules, e.g. max days in a row)
 ```
 
 Comp-off credits are **derived, not stored**: an employee earns one for every HOLIDAY date the roster
@@ -103,6 +107,8 @@ Key fields:
 - **RosterEntry:** rosterId, employeeId, date, status (WORK | WEEKLY_OFF | LEAVE | HOLIDAY | COMP_OFF),
   reason (text, USP 1), locked (manual edit; repair won't change it)
 - **RosterTask:** entryId, brandProcessId, isBackupCover
+- **RosterSettings:** id ("default"), maxConsecutiveWorkDays (10). Edited on the Setup page
+  (`PUT /api/settings`, range 6–13); saving repairs every saved roster.
 
 Conflicts are **computed, not stored**. They are always derived fresh from the current roster.
 
@@ -110,9 +116,9 @@ Conflicts are **computed, not stored**. They are always derived fresh from the c
 type Conflict = {
   id: string; severity: "HARD" | "SOFT" | "INFO";
   type: "COVERAGE_GAP" | "UNDERSTAFFED" | "OVERLOAD" | "WORKING_ON_LEAVE" | "NOT_TRAINED"
-      | "NO_WEEKLY_OFF"                 // HARD
+      | "NO_WEEKLY_OFF" | "TOO_MANY_DAYS_IN_A_ROW"   // HARD
       | "PREFERENCE_OVERRIDDEN"          // SOFT (one summary per employee)
-      | "HOLIDAY_WORKED" | "PENDING_LEAVE"; // INFO
+      | "HOLIDAY_WORKED" | "PENDING_LEAVE" | "COMP_OFF_CARRIED"; // INFO
   date?: string; brandProcessId?: string; employeeIds: string[];
   message: string;            // plain English
   suggestions: Suggestion[];  // ASSIGN_BACKUP | MOVE_WEEKLY_OFF | TRAIN_BACKUP | MANAGER_DECISION
@@ -140,15 +146,17 @@ Sunday fairness is handled inside the weekly-off cost, not reported as a conflic
    | Term | Cost |
    |---|---|
    | each required slot left uncovered if this person is off (counting trained colleagues) | +100 |
+   | each working day in a row past the limit (rules.maxConsecutiveWorkDays) before this day | +100 |
    | each own process that would need a backup | +5 |
    | not a preferred day | +10 |
+   | per day before their preferred day (keeps next week's preferred day within the limit) | +1 |
    | per Sunday off already given this month (fairness) | +3 |
    | per pod-mate already off that day (keep backups available) | +2 |
    | none of their own processes run that day (natural day off) | −15 |
    | repair only: it was already their off before the change (stability) | −20 |
 
-   The cheapest day wins (ties: preferred, then earlier). Because 100 dominates, coverage always beats
-   preference. The reason is recorded, e.g. *"Weekly off on Mon: a backup covers FitFuel · NDR that day.
+   The cheapest day wins (ties: preferred, then earlier). Because 100 dominates, the HARD rules
+   (coverage, days in a row) always beat preference; if two HARD rules clash, fewer HARD problems wins. The reason is recorded, e.g. *"Weekly off on Mon: a backup covers FitFuel · NDR that day.
    Preferred Sun was not used: a Sun off would leave PetPals · CS uncovered."*
 4. **Task assignment.** For each date and required brand-process, working primaries are assigned.
    If below `needed`, backups are ranked (same pod, trained, working, under load, lowest load) and assigned.
@@ -158,7 +166,8 @@ Sunday fairness is handled inside the weekly-off cost, not reported as a conflic
 **Repair (changes, F4):** `scopeOfChange(old, new)` diffs the two inputs (leaves, employees, rules,
 overrides, assignments, brands, holidays) to find the affected employees and dates, then adds colleagues
 who share a process with them (they may need to move their off to cover). `repairRoster` re-plans only
-those people in only those weeks, keeps locked entries, prefers each person's existing off (stability),
+those people in only those weeks (plus the week after each, because moving an off later can make the
+next run of working days too long), keeps locked entries, prefers each person's existing off (stability),
 re-assigns tasks for those days and re-validates. **What-if** (`previewChange`) runs the same repair on
 a copy and returns new/resolved conflicts and the changed days, without saving.
 
@@ -216,38 +225,51 @@ automatically; the validator shows the impact and the suggestions offer one-clic
 
 ## Performance and known limitations
 
-From a senior review of the engine on 2026-12-04. The planned fixes are tracked in `docs/plan.md`,
-Phase 4b. Useful for README answers 7 ("team doubled?") and 8 ("one more week?").
+From a senior review of the engine on 2026-12-04, fixed in Phase 4b (2026-12-05). Useful for README
+answers 7 ("team doubled?") and 8 ("one more week?"). Reproduce with `npx tsx scripts/benchmark.ts`
+(made-up companies from `engine/__tests__/synthetic.ts`, no database).
 
-### Benchmark (before Phase 4b)
+### Benchmark: before and after Phase 4b
 
-Synthetic companies shaped like the seed data (pods of 8, ~80% single-resource brands), one month:
+Synthetic companies shaped like the seed data (pods of 8, ~80% single-resource brands), one month
+(January 2027). Same machine, same data.
 
-| Employees | Brand-processes | Generate + validate | Validate alone | What-if (one sick day) | Days changed by what-if |
+| Employees | Brand-processes | Generate + validate (before → after) | Validate alone | What-if, one sick day | Days changed by what-if |
 |---|---|---|---|---|---|
-| 32 | 48 | 0.5 s | 0.07 s | 0.2 s | 2 |
-| 100 | 152 | 1.4 s | 0.3 s | 0.5 s | 2 |
-| 200 | 300 | 1.5 s | 1.1 s | 2.4 s | 2 |
-| 400 | 600 | 5.5 s | 3.1 s | 6.7 s | 2 |
-| 1,000 | ~1,500 | ~35 s (projected) | n/a | ~40 s (projected) | n/a |
+| 32 | 44 | 0.27 s → 0.06 s | 0.16 s → 0.03 s | 0.37 s → 0.06 s | 2 |
+| 100 | 140 | 1.40 s → 0.18 s | 0.88 s → 0.07 s | 2.02 s → 0.20 s | 2 |
+| 200 | 275 | 2.82 s → 0.33 s | 1.98 s → 0.13 s | 5.03 s → 0.34 s | 2 |
+| 400 | 550 | 18.2 s → 0.67 s | 14.7 s → 0.36 s | 19.5 s → 0.65 s | 2 |
 
-- **Repair scales well:** a sick day changes only the affected days (2) at every size.
-- **Raw speed doesn't:** doubling the company makes it about 3–4× slower (quadratic growth). It's fine
-  for this brief (32 people, and 64 if doubled), but slow beyond a few hundred.
+- **About 27× faster at 400 people**, and growth is now close to linear (doubling the company roughly
+  doubles the time) instead of quadratic. "After" includes the new max-days-in-a-row rule (H2),
+  which costs a little (0.49 s → 0.67 s at 400).
+- **Repair stays minimal:** a sick day changes only the affected days (2) at every size.
+- We stop at 400: far beyond the brief (32 people, 64 if doubled).
 
-### Why it's slow (fix = Phase 4b H1)
+### What H1 changed (same output, proven by tests)
 
-For readability, several places loop over *everyone* instead of using a lookup table built once:
+The slow part was not plain loops; it was loops that scanned **everyone** inside other loops,
+thousands of times. Each now uses a lookup table built once per run (in `context.ts`):
 
-| Where | What it scans | Cost |
+| Where | Before | After |
 |---|---|---|
-| `validate.ts` coverage check | all employees, for every brand-process × day | biggest (≈ 7.4M checks at 400 people) |
-| `assign.ts` `countCovering` | all employees, for every brand-process × day | large |
-| `weeklyOff.ts` pod crowding | the whole company, to find pod-mates | grows with company² |
-| `context.ts` `approvedLeaveOn` | every leave, for every employee-day | grows with leaves × days |
-| `calendar.ts` `requiredStaff` | every override, on every call | grows with overrides |
+| `validate.ts` coverage check | all employees, for every brand-process × day | one pass builds "brand-process\|date → coverers" |
+| `validate.ts` "move weekly off" suggestion | **copied the whole roster** for every colleague tested | changes one entry in place and always undoes it |
+| `assign.ts` covering count | all employees, for every brand-process × day | counted once per day, then kept up to date |
+| `weeklyOff.ts` pod crowding | the whole company | `employeesByPod` |
+| `context.ts` `approvedLeaveOn` | every leave in the system | `leavesByEmployee` |
+| `calendar.ts` `requiredStaff` | every override, on every call | `overridesByBp` + remembered answers (`requiredCache`) |
+| `continuity.ts` | all of last month's entries, per person | `previousByEmployee` |
 
-`coverage.ts` already uses the right pattern (index "brand-process|date → coverers" once).
+Safety net: `__tests__/same-output.test.ts` hashes the full output (entries, reasons, conflicts) of a
+64-person company for generate, what-if and next-month continuity. The H1 refactor left all three
+hashes unchanged, and an old-vs-new comparison on the real database gave identical rosters for
+Jan–Mar 2027. (H2 then changed behaviour on purpose and the hashes were updated.)
+
+**H1b, database side:** `loadEngineInput` reads only the leaves that overlap the month and the holidays
+from the look-back window, so loads stay small however many years of data pile up. A leave or holiday
+change repairs only the saved months around its dates (plus the month after), not every saved month.
 
 ### Algorithm limits (honest trade-offs)
 
@@ -257,10 +279,11 @@ For readability, several places loop over *everyone* instead of using a lookup t
    proof that no better roster exists.
 2. **Weekly-off scoring ignores load limits.** It assumes a backup has spare capacity. The validator
    still catches any overload or gap, but the generator could have chosen a better day.
-3. **No maximum consecutive working days** (fix = Phase 4b H2). One off per Mon–Sun week allows up to
-   12 days in a row (Monday off, then Sunday off the next week), also across a month boundary.
-   Split weeks themselves are handled (cross-month continuity), but a streak is not checked yet.
-   Sunday fairness is counted per month, not across months.
+3. **Max days in a row is a limit, not a pattern.** The limit (default 10) blocks the 12-day worst case
+   and is checked across month boundaries. A strict limit of 6 is allowed but costly: with exactly one
+   weekly off per week, an off can then only move earlier in the week, so Sunday rotation stops and
+   the greedy plan gets boxed in (January 2027: 2 → 17 HARD conflicts). Sunday fairness is counted
+   per month, not across months.
 4. **One shift per day.** No hours, timings or night shifts (assumption 2).
 5. **Repair looks one step out.** It includes colleagues who share a process with an affected person,
    but not colleagues of colleagues.
@@ -280,6 +303,6 @@ For readability, several places loop over *everyone* instead of using a lookup t
 
 | Size | What's needed |
 |---|---|
-| Up to ~150 people | Works as is |
-| Up to a few thousand | Phase 4b H1 (lookup tables). Same logic, same output. |
+| Up to ~400 people (measured) | Works as is: under 1 s for a full month |
+| A few thousand | Plan pods separately or in parallel (backups come from the same pod); load data per pod |
 | 10,000+, shifts, complex labour rules | Replace only the **generator** (steps 3–4) with a constraint solver such as Google OR-Tools CP-SAT for optimal rosters. Keep the validator, repair, reasons and UI unchanged, which is what the pure-engine design allows. |

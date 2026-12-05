@@ -3,7 +3,8 @@
 //   loadRosterEntries(month) - read a saved roster (DB rows -> RosterEntry[])
 //   saveRoster(month, entries) - write a roster (RosterEntry[] -> DB rows)
 import { prisma } from "./db";
-import { addDays } from "./engine/dates";
+import { addDays, monthDates } from "./engine/dates";
+import { DEFAULT_MAX_CONSECUTIVE_WORK_DAYS } from "./engine/streak";
 import type { EngineInput, MonthStr, RosterEntry } from "./engine/types";
 
 export async function loadEngineInput(month: MonthStr): Promise<EngineInput> {
@@ -11,8 +12,10 @@ export async function loadEngineInput(month: MonthStr): Promise<EngineInput> {
   // (split weeks and comp-offs, see engine/continuity.ts).
   const monthStart = `${month}-01`;
   const lookBackStart = addDays(monthStart, -31);
+  const allDates = monthDates(month);
+  const monthEnd = allDates[allDates.length - 1];
 
-  const [pods, employees, processes, brands, brandProcesses, overrides, assignments, holidays, leaves, previousRows] =
+  const [pods, employees, processes, brands, brandProcesses, overrides, assignments, holidays, leaves, previousRows, settings] =
     await Promise.all([
       prisma.pod.findMany({ orderBy: { name: "asc" } }),
       prisma.employee.findMany({ orderBy: { code: "asc" } }),
@@ -21,13 +24,20 @@ export async function loadEngineInput(month: MonthStr): Promise<EngineInput> {
       prisma.brandProcess.findMany(),
       prisma.coverageOverride.findMany(),
       prisma.assignment.findMany(),
-      prisma.holiday.findMany({ orderBy: { date: "asc" } }),
-      prisma.leave.findMany({ orderBy: { startDate: "asc" } }),
+      // Only what this month needs, so the load stays small however many years of data pile up:
+      // holidays from the look-back window to month end (comp-offs need last month's holidays),
+      // and leaves that overlap this month.
+      prisma.holiday.findMany({ where: { date: { gte: lookBackStart, lte: monthEnd } }, orderBy: { date: "asc" } }),
+      prisma.leave.findMany({
+        where: { startDate: { lte: monthEnd }, endDate: { gte: monthStart } },
+        orderBy: { startDate: "asc" },
+      }),
       prisma.rosterEntry.findMany({
         where: { date: { gte: lookBackStart, lt: monthStart } },
         include: { tasks: true },
         orderBy: { date: "asc" },
       }),
+      prisma.rosterSettings.findUnique({ where: { id: "default" } }),
     ]);
 
   return {
@@ -76,6 +86,8 @@ export async function loadEngineInput(month: MonthStr): Promise<EngineInput> {
       status: l.status,
     })),
     previousEntries: previousRows.map(toRosterEntry),
+    // No settings row yet (older database): use the default limit.
+    rules: { maxConsecutiveWorkDays: settings ? settings.maxConsecutiveWorkDays : DEFAULT_MAX_CONSECUTIVE_WORK_DAYS },
   };
 }
 

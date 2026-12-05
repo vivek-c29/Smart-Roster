@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
 import { UserError, errorResponse, ok, readBody } from "@/lib/api";
 import { applyWithRepair } from "@/lib/roster-service";
 import { findEntity, type FormValues } from "@/lib/setup-config";
-import { deleteEntity, saveEntity } from "@/lib/setup-server";
+import { deleteEntity, monthsTouched, saveEntity } from "@/lib/setup-server";
 
 export async function PUT(request: NextRequest, ctx: RouteContext<"/api/setup/[entity]/[id]">) {
   try {
@@ -15,7 +15,8 @@ export async function PUT(request: NextRequest, ctx: RouteContext<"/api/setup/[e
 
     const body = await readBody(request);
     const values = (body.values ?? {}) as FormValues;
-    const repairs = await applyWithRepair(() => saveEntity(def.key, id, values));
+    const months = await monthsTouched(def.key, id, values); // old and new dates
+    const repairs = await applyWithRepair(() => saveEntity(def.key, id, values), months);
     return ok({ repairs });
   } catch (err) {
     return errorResponse(err);
@@ -28,7 +29,8 @@ export async function DELETE(_request: NextRequest, ctx: RouteContext<"/api/setu
     const def = findEntity(entity);
     if (!def) throw new UserError(`Unknown setup type "${entity}".`, 404);
 
-    const repairs = await applyWithRepair(() => deleteEntity(def.key, id));
+    const months = await monthsTouched(def.key, id, null); // the deleted record's dates
+    const repairs = await applyWithRepair(() => deleteEntity(def.key, id), months);
     return ok({ repairs });
   } catch (err) {
     return errorResponse(err);

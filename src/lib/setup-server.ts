@@ -4,6 +4,8 @@ import { prisma } from "./db";
 import { UserError } from "./api";
 import { WEEKDAY_NAMES, calendarPresetName } from "./labels";
 import type { EntityKey, FormValues, Option, OptionLists, SetupRow } from "./setup-config";
+import { monthsAround } from "./month";
+import type { MonthStr } from "./engine/types";
 
 // ---------- Reading values from a submitted form ----------
 // Like Pydantic validation in FastAPI, but written out by hand.
@@ -457,3 +459,41 @@ export async function deleteEntity(entity: EntityKey, id: string): Promise<void>
   else if (entity === "holidays") await prisma.holiday.delete({ where: { id } });
   else await prisma.leave.delete({ where: { id } });
 }
+
+// ---------- Which saved months can a change touch? ----------
+
+/**
+ * For leaves and holidays: the months around the old and new dates (see monthsAround), so only
+ * those saved rosters are re-checked. For everything else (rules, assignments, people):
+ * undefined, meaning every saved month.
+ */
+export async function monthsTouched(entity: EntityKey, id: string | null, values: FormValues | null): Promise<MonthStr[] | undefined> {
+  if (entity !== "leaves" && entity !== "holidays") return undefined;
+
+  const ranges: { start: string; end: string }[] = [];
+  if (id && entity === "leaves") {
+    const old = await prisma.leave.findUnique({ where: { id } });
+    if (old) ranges.push({ start: old.startDate, end: old.endDate });
+  }
+  if (id && entity === "holidays") {
+    const old = await prisma.holiday.findUnique({ where: { id } });
+    if (old) ranges.push({ start: old.date, end: old.date });
+  }
+  if (values) {
+    const start = String(entity === "leaves" ? values.startDate ?? "" : values.date ?? "");
+    const end = String(entity === "leaves" ? values.endDate ?? "" : values.date ?? "");
+    // Bad dates: return "all months"; saveEntity will reject the input with a clear message anyway.
+    if (!DATE_PATTERN.test(start) || !DATE_PATTERN.test(end) || end < start) return undefined;
+    ranges.push({ start, end });
+  }
+
+  const months: MonthStr[] = [];
+  for (const range of ranges) {
+    for (const month of monthsAround(range.start, range.end)) {
+      if (!months.includes(month)) months.push(month);
+    }
+  }
+  return months;
+}
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

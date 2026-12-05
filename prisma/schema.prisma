@@ -188,3 +188,9 @@ model RosterTask {
   brandProcess   BrandProcess @relation(fields: [brandProcessId], references: [id], onDelete: Cascade)
   isBackupCover  Boolean      @default(false)
 }
+
+// Company-wide roster rules. Exactly one row (id "default"), edited on the Setup page.
+model RosterSettings {
+  id                     String @id @default("default")
+  maxConsecutiveWorkDays Int    @default(10) // HARD: at most this many working days in a row
+}

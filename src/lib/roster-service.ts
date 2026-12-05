@@ -73,8 +73,7 @@ export async function applyWithRepair(
 
   const before: { month: MonthStr; input: EngineInput; entries: RosterEntry[] }[] = [];
   for (const roster of rosters) {
-    const input = await loadEngineInput(roster.month);
-    const entries = await loadRosterEntries(roster.month);
+    const [input, entries] = await Promise.all([loadEngineInput(roster.month), loadRosterEntries(roster.month)]);
     if (entries) before.push({ month: roster.month, input, entries });
   }
 

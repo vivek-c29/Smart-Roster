@@ -11,9 +11,12 @@ The brief says not all information is given and asks us to state our assumptions
    1–3 days of the week fall in this month. If the previous month is not saved, the month holding
    4 or more of the week's days gives the off. Re-planning a month automatically repairs the next
    saved month's first week.
-   *Not yet enforced:* a maximum number of consecutive working days. Today, an off on Monday one week
-   and Sunday the next allows 12 days in a row. Planned in `docs/plan.md` Phase 4b (H2). Update this
-   note if it gets built.
+   *Max working days in a row (HARD):* default **10**, editable on the Setup page (6–13). Without it, an
+   off on Monday one week and Sunday the next would mean 12 days in a row. Leave, holidays and comp-offs
+   count as rest, and runs are counted across month boundaries. We chose 10, not 6: with exactly one
+   weekly off per week, a limit of 6 means an off can only move earlier in the week, which stops Sunday
+   rotation and, on January 2027, raised HARD conflicts from 2 to 17. 10 is also close to the common
+   Indian labour-law norm of no more than 10 days in a row.
 2. **One general shift per day.** We don't model shift times. A day is "working" or "off".
 3. **Daily load limit.** A working employee can cover several brand-processes on the same day, up to
    `maxDailyLoad` (default 3, set per employee). This stops the engine solving every gap by overloading one person.
@@ -47,7 +50,7 @@ The brief says not all information is given and asks us to state our assumptions
 
 ## Priorities
 11. **HARD constraints** (never broken silently): minimum coverage on required days, approved leave and
-    comp-offs, the load limit, one weekly off per week.
+    comp-offs, the load limit, one weekly off per week, max working days in a row.
     **SOFT constraints** (broken only with a recorded reason): preferred weekly-off day, fair spread of
     Sunday offs.
     Coverage beats preference. Example: the sole employee of a 365-day brand who prefers Sundays off

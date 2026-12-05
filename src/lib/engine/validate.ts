@@ -2,15 +2,17 @@
 // Re-checks a roster from scratch against every rule. It never trusts the generator: it runs
 // after generating, after every manual edit and after every change.
 //
-// HARD (must hold): coverage, staffing minimum, load limit, leave, training, one rest day a week.
+// HARD (must hold): coverage, staffing minimum, load limit, leave, training, one rest day a week,
+//      at most N working days in a row (streak.ts).
 // SOFT (preference): preferred weekly-off day.
 // INFO (worth knowing): holiday worked (comp-off earned), pending leave requests,
 //      comp-offs earned last month and not taken yet.
 import { formatDay, dayName, monthDates, weekdayOf } from "./dates";
 import { monthWeeks, requiredStaff } from "./calendar";
-import { statusWords } from "./assign";
+import { statusWords, uniqueBpIds } from "./assign";
 import { scoreDayOff } from "./weeklyOff";
 import { checkCarriedCompOffs, previousEntriesInWeek, weekNeedsOff } from "./continuity";
+import { checkWorkStreaks } from "./streak";
 import {
   approvedLeaveOn,
   bpLabel,
@@ -33,6 +35,7 @@ export function validateRoster(input: EngineInput, entries: RosterEntry[]): Conf
   checkCoverage(ctx, plan, dates, conflicts);
   checkEntries(ctx, plan, dates, conflicts);
   checkWeeklyRest(ctx, plan, conflicts);
+  checkWorkStreaks(ctx, plan, conflicts);
   checkPreferences(ctx, plan, conflicts);
   checkPendingLeaves(ctx, plan, dates, conflicts);
   checkCarriedCompOffs(ctx, plan, conflicts);
@@ -43,18 +46,27 @@ export function validateRoster(input: EngineInput, entries: RosterEntry[]): Conf
 // ---------- Coverage: every required slot filled? ----------
 
 function checkCoverage(ctx: EngineContext, plan: Plan, dates: DateStr[], out: Conflict[]): void {
+  // One pass over the roster: "brandProcessId|date" -> ids of the working people covering it.
+  // (Instead of scanning the whole team for every brand-process on every day.)
+  const coveringByKey: Record<string, string[]> = {};
+  for (const employee of ctx.employees) {
+    for (const date of dates) {
+      const entry = plan[planKey(employee.id, date)];
+      if (!entry || entry.status !== "WORK") continue;
+      for (const bpId of uniqueBpIds(entry)) {
+        const key = `${bpId}|${date}`;
+        if (!coveringByKey[key]) coveringByKey[key] = [];
+        coveringByKey[key].push(employee.id);
+      }
+    }
+  }
+
   for (const bp of ctx.activeBrandProcesses) {
     for (const date of dates) {
       const needed = requiredStaff(ctx, bp.id, date);
       if (needed === 0) continue;
 
-      const coveringIds: string[] = [];
-      for (const employee of ctx.employees) {
-        const entry = plan[planKey(employee.id, date)];
-        if (entry && entry.status === "WORK" && entry.tasks.some((t) => t.brandProcessId === bp.id)) {
-          coveringIds.push(employee.id);
-        }
-      }
+      const coveringIds = coveringByKey[`${bp.id}|${date}`] ?? [];
       if (coveringIds.length >= needed) continue;
 
       const label = bpLabel(ctx, bp.id);
@@ -140,8 +152,9 @@ function coverageSuggestions(
   // 3. Fewer than two trained people: cross-train someone from the brand's pod with the lightest load.
   const trained = trainedIds(ctx, bpId);
   if (trained.length < 2) {
-    const candidates = ctx.employees
-      .filter((e) => e.podId === brandPodId && !trained.includes(e.id))
+    const podMates = brandPodId ? (ctx.employeesByPod[brandPodId] ?? []) : [];
+    const candidates = podMates
+      .filter((e) => !trained.includes(e.id))
       .map((e) => ({
         employee: e,
         assignments:
@@ -176,14 +189,21 @@ function safeAlternativeOffDay(ctx: EngineContext, plan: Plan, employee: Employe
   const week = monthWeeks(ctx.input.month).find((w) => w.days.includes(offDate));
   if (!week) return null;
   // Pretend they work on their current off day, then test every other working day of the week.
-  const trial: Plan = { ...plan, [planKey(employee.id, offDate)]: { ...plan[planKey(employee.id, offDate)], status: "WORK" } };
-  for (const date of week.days) {
-    if (date === offDate) continue;
-    const entry = trial[planKey(employee.id, date)];
-    if (!entry || entry.status !== "WORK" || entry.locked) continue;
-    if (scoreDayOff(ctx, trial, employee, date, 0).uncoveredBpIds.length === 0) return date;
+  // The pretend change is made in place and always undone (no copy of the whole roster).
+  const offKey = planKey(employee.id, offDate);
+  const original = plan[offKey];
+  plan[offKey] = { ...original, status: "WORK" };
+  try {
+    for (const date of week.days) {
+      if (date === offDate) continue;
+      const entry = plan[planKey(employee.id, date)];
+      if (!entry || entry.status !== "WORK" || entry.locked) continue;
+      if (scoreDayOff(ctx, plan, employee, date, 0).uncoveredBpIds.length === 0) return date;
+    }
+    return null;
+  } finally {
+    plan[offKey] = original; // undo the pretend change
   }
-  return null;
 }
 
 // ---------- Per-entry checks: load, leave, training, holidays ----------
@@ -283,7 +303,7 @@ function checkWeeklyRest(ctx: EngineContext, plan: Plan, out: Conflict[]): void 
         if (entry && entry.status !== "WORK") hasRest = true;
       }
       // A leave or holiday at the end of last month also counts as rest for this week.
-      for (const entry of previousEntriesInWeek(ctx.input, employee.id, week)) {
+      for (const entry of previousEntriesInWeek(ctx.previousByEmployee[employee.id] ?? [], week)) {
         if (entry.status !== "WORK") hasRest = true;
       }
       if (hasRest) continue;

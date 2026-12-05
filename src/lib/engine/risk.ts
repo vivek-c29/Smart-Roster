@@ -104,8 +104,8 @@ export function employeeImpact(input: EngineInput): EmployeeImpact[] {
 /** The largest number of people this process ever needs (normal minimum or any override). */
 function highestRequirement(ctx: EngineContext, bpId: string): number {
   let highest = ctx.brandProcessById[bpId].minStaff;
-  for (const o of ctx.input.overrides) {
-    if (o.brandProcessId === bpId && o.minStaff > highest) highest = o.minStaff;
+  for (const o of ctx.overridesByBp[bpId] ?? []) {
+    if (o.minStaff > highest) highest = o.minStaff;
   }
   return highest;
 }
@@ -114,8 +114,9 @@ function highestRequirement(ctx: EngineContext, bpId: string): number {
 function crossTrainCandidates(ctx: EngineContext, bpId: string): string[] {
   const brandPodId = ctx.brandById[ctx.brandProcessById[bpId].brandId]?.podId;
   const trained = trainedIds(ctx, bpId);
-  return ctx.employees
-    .filter((e) => e.podId === brandPodId && !trained.includes(e.id))
+  const podMates = brandPodId ? (ctx.employeesByPod[brandPodId] ?? []) : [];
+  return podMates
+    .filter((e) => !trained.includes(e.id))
     .map((e) => ({
       id: e.id,
       code: e.code,

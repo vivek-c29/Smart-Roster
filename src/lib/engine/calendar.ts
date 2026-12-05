@@ -14,6 +14,17 @@ import type { DateStr, MonthStr } from "./types";
  * 3. Otherwise: a date override wins, then a weekday override, then the normal minimum.
  */
 export function requiredStaff(ctx: EngineContext, brandProcessId: string, date: DateStr): number {
+  // The answer never changes during one run, and this is asked thousands of times, so it is
+  // worked out once per brand-process and date and then remembered.
+  const cacheKey = `${brandProcessId}|${date}`;
+  const cached = ctx.requiredCache[cacheKey];
+  if (cached !== undefined) return cached;
+  const needed = workOutRequiredStaff(ctx, brandProcessId, date);
+  ctx.requiredCache[cacheKey] = needed;
+  return needed;
+}
+
+function workOutRequiredStaff(ctx: EngineContext, brandProcessId: string, date: DateStr): number {
   const bp = ctx.brandProcessById[brandProcessId];
   if (!bp) return 0;
 
@@ -25,8 +36,7 @@ export function requiredStaff(ctx: EngineContext, brandProcessId: string, date: 
 
   let dateOverride: number | null = null;
   let weekdayOverride: number | null = null;
-  for (const o of ctx.input.overrides) {
-    if (o.brandProcessId !== brandProcessId) continue;
+  for (const o of ctx.overridesByBp[brandProcessId] ?? []) {
     if (o.date === date) dateOverride = o.minStaff;
     else if (o.date === null && o.weekday === weekday) weekdayOverride = o.minStaff;
   }

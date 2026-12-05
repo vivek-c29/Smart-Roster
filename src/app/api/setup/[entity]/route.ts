@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { UserError, errorResponse, ok, readBody } from "@/lib/api";
 import { applyWithRepair } from "@/lib/roster-service";
 import { findEntity, type FormValues } from "@/lib/setup-config";
-import { saveEntity } from "@/lib/setup-server";
+import { monthsTouched, saveEntity } from "@/lib/setup-server";
 
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/setup/[entity]">) {
   try {
@@ -13,7 +13,9 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/setup/[
 
     const body = await readBody(request);
     const values = (body.values ?? {}) as FormValues;
-    const repairs = await applyWithRepair(() => saveEntity(def.key, null, values));
+    // Leaves and holidays only re-check the months around their dates; other changes, every saved month.
+    const months = await monthsTouched(def.key, null, values);
+    const repairs = await applyWithRepair(() => saveEntity(def.key, null, values), months);
     return ok({ repairs });
   } catch (err) {
     return errorResponse(err);

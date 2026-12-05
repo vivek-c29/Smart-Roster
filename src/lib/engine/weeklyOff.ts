@@ -3,19 +3,24 @@
 // candidate day a "cost" and picking the cheapest one:
 //
 //   +100  for each required slot that would be left uncovered if this person is off (HARD rule)
+//   +100  for each working day in a row beyond the limit before this day (HARD rule, streak.ts)
 //   +5    for each of their processes that would need a backup that day
 //   +10   if it is not their preferred day (SOFT rule)
+//   +1    per day before their preferred day (so the preferred day stays reachable next week
+//         without too many days in a row: e.g. a Sunday-preferrer gets Saturday, not Monday)
 //   +3    per Sunday off they already had this month (fairness: share Sundays around)
 //   +2    per pod-mate already off that day (spread offs so backups stay available)
 //   -15   if none of their own processes run that day (an idle day is the natural day off)
 //   -20   (repair only) if it was already their weekly off before the change: keep plans stable
 //
-// Because 100 is much bigger than the rest, client coverage always beats a preference or stability.
+// Because 100 is much bigger than the rest, the HARD rules (coverage, days in a row) always beat a
+// preference or stability. If two HARD rules clash, the day with fewer HARD problems wins.
 // Order each week: people with no backup on a process choose first (coverage), then everyone else
 // with the fewest Sunday offs so far first (fairness), then the harder-to-schedule person.
 import { dayName, formatDay, weekdayOf } from "./dates";
 import { primaryDutiesOn, requiredStaff, type Week } from "./calendar";
 import { startsLastMonth, weekNeedsOff } from "./continuity";
+import { workStreakBefore } from "./streak";
 import {
   bpLabel,
   isWorking,
@@ -28,8 +33,10 @@ import type { DateStr, Employee } from "./types";
 
 export const COST = {
   UNCOVERED: 100,
+  TOO_MANY_IN_A_ROW: 100,
   NEEDS_BACKUP: 5,
   NOT_PREFERRED: 10,
+  DAYS_BEFORE_PREFERRED: 1,
   SUNDAY_FAIRNESS: 3,
   POD_CROWDING: 2,
   NO_DUTY_BONUS: -15,
@@ -43,6 +50,8 @@ type DayScore = {
   backupBpIds: string[]; // would need a backup if this person is off
   preferred: boolean;
   noDuty: boolean;
+  streakBefore: number; // working days in a row right before this day
+  daysOverLimit: number; // how far that streak goes past the limit (0 = fine)
 };
 
 /** Score one candidate day off for one employee, given the plan so far. */
@@ -60,6 +69,8 @@ export function scoreDayOff(
     backupBpIds: [],
     preferred: false,
     noDuty: false,
+    streakBefore: 0,
+    daysOverLimit: 0,
   };
   const weekday = weekdayOf(date);
 
@@ -95,18 +106,27 @@ export function scoreDayOff(
     }
   }
 
-  // 2. Preference (SOFT).
+  // 1b. Days in a row (HARD): if this is the off day, how long was the run of work before it?
+  //     A later day off means a longer run; past the limit, each extra day costs like a gap.
+  score.streakBefore = workStreakBefore(ctx, plan, employee.id, date);
+  score.daysOverLimit = Math.max(0, score.streakBefore - ctx.input.rules.maxConsecutiveWorkDays);
+  score.cost += COST.TOO_MANY_IN_A_ROW * score.daysOverLimit;
+
+  // 2. Preference (SOFT). Not the preferred day: the closer before it, the better.
   if (employee.preferredOffDays.length > 0) {
     if (employee.preferredOffDays.includes(weekday)) score.preferred = true;
-    else score.cost += COST.NOT_PREFERRED;
+    else {
+      score.cost += COST.NOT_PREFERRED;
+      score.cost += COST.DAYS_BEFORE_PREFERRED * daysUntilPreferred(employee.preferredOffDays, weekday);
+    }
   }
 
   // 3. Fairness: share Sunday offs around.
   if (weekday === 0) score.cost += COST.SUNDAY_FAIRNESS * sundayOffsSoFar;
 
-  // 4. Spread offs inside the pod so backups stay available.
-  for (const other of ctx.employees) {
-    if (other.id === employee.id || other.podId !== employee.podId) continue;
+  // 4. Spread offs inside the pod so backups stay available (pod-mates only, from the index).
+  for (const other of ctx.employeesByPod[employee.podId] ?? []) {
+    if (other.id === employee.id) continue;
     const entry = plan[planKey(other.id, date)];
     if (entry && entry.status === "WEEKLY_OFF") score.cost += COST.POD_CROWDING;
   }
@@ -118,6 +138,19 @@ export function scoreDayOff(
   }
 
   return score;
+}
+
+/**
+ * Days from this weekday forward to the nearest preferred weekday, in Monday-Sunday week order.
+ * Prefers Sunday: Saturday -> 1, Monday -> 6. Prefers Wednesday: Tuesday -> 1, Thursday -> 6.
+ */
+function daysUntilPreferred(preferredOffDays: number[], weekday: number): number {
+  let best = 7;
+  for (const preferred of preferredOffDays) {
+    const days = (preferred - weekday + 7) % 7; // 0..6, counting forward through the week
+    if (days > 0 && days < best) best = days;
+  }
+  return best;
 }
 
 /** How many Sunday weekly offs this employee already has before the given date. */
@@ -199,6 +232,13 @@ function explainChoice(ctx: EngineContext, employee: Employee, best: DayScore, s
       `Flagged for the manager.`
     );
   }
+  const limit = ctx.input.rules.maxConsecutiveWorkDays;
+  if (best.daysOverLimit > 0) {
+    return (
+      `Weekly off on ${formatDay(best.date)}, after ${best.streakBefore} working days in a row (limit ${limit}). ` +
+      `No earlier day this week was possible without another HARD problem. Flagged for the manager.`
+    );
+  }
   if (best.preferred) {
     return `Weekly off on their preferred day (${day}).`;
   }
@@ -214,6 +254,8 @@ function explainChoice(ctx: EngineContext, employee: Employee, best: DayScore, s
       const p = preferredScores[0];
       if (p.uncoveredBpIds.length > 0) {
         preferenceNote = `Preferred ${prefNames} was not used: a ${dayName(weekdayOf(p.date))} off would leave ${labels(p.uncoveredBpIds)} uncovered.`;
+      } else if (p.daysOverLimit > 0) {
+        preferenceNote = `Preferred ${prefNames} was not used: it would mean ${p.streakBefore} working days in a row (limit ${limit}).`;
       } else if (p.backupBpIds.length > best.backupBpIds.length) {
         preferenceNote = `Preferred ${prefNames} was not used: it would need a backup for ${labels(p.backupBpIds)}.`;
       } else {
@@ -270,7 +312,10 @@ export function assignWeeklyOffs(
   previousOffs?: Set<string>,
 ): void {
   let employees = ctx.employees;
-  if (employeeIds) employees = employees.filter((e) => employeeIds.includes(e.id));
+  if (employeeIds) {
+    const wanted = new Set(employeeIds);
+    employees = employees.filter((e) => wanted.has(e.id));
+  }
 
   const ordered = [...employees].sort((a, b) => {
     const diff = constraintScore(ctx, b) - constraintScore(ctx, a);

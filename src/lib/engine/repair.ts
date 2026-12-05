@@ -13,7 +13,7 @@ import { assignTasks } from "./assign";
 import { assignWeeklyOffs } from "./weeklyOff";
 import { validateRoster } from "./validate";
 import { previousWeekState, startsLastMonth } from "./continuity";
-import { buildContext, entriesFromPlan, planFromEntries, planKey, trainedIds } from "./context";
+import { buildContext, entriesFromPlan, groupByEmployee, planFromEntries, planKey, trainedIds } from "./context";
 import type { ChangePreview, Conflict, DateStr, EngineInput, RosterEntry } from "./types";
 
 export type ChangeScope = { employeeIds: string[]; dates: DateStr[] };
@@ -36,8 +36,15 @@ export function repairRoster(input: EngineInput, previous: RosterEntry[], scope:
     if (!employeeIds.includes(employee.id)) employeeIds.push(employee.id);
   }
 
-  // Work in whole weeks, because the weekly-off rule is per week.
-  const weeks = monthWeeks(input.month).filter((w) => w.days.some((d) => scope.dates.includes(d)));
+  // Work in whole weeks, because the weekly-off rule is per week. The week AFTER each affected week
+  // is included too: moving an off later can make the next week's run of working days too long.
+  const scopeDates = new Set(scope.dates);
+  const allWeeks = monthWeeks(input.month);
+  const weeks = allWeeks.filter((w, i) => {
+    const touched = w.days.some((d) => scopeDates.has(d));
+    const weekBeforeTouched = i > 0 && allWeeks[i - 1].days.some((d) => scopeDates.has(d));
+    return touched || weekBeforeTouched;
+  });
   const affectedDates: DateStr[] = [];
   for (const week of weeks) affectedDates.push(...week.days);
 
@@ -118,6 +125,11 @@ export function scopeOfChange(oldInput: EngineInput, newInput: EngineInput): Cha
       for (const id of trainedIds(newCtx, bpId)) employeeIds.add(id);
     }
   }
+  // Roster rules (e.g. max days in a row): everyone, whole month.
+  if (JSON.stringify(oldInput.rules) !== JSON.stringify(newInput.rules)) {
+    for (const e of newInput.employees) employeeIds.add(e.id);
+    addWholeMonth();
+  }
   // Holidays: everyone, on the changed dates.
   const oldHolidays = new Set(oldInput.holidays.map((h) => h.date));
   const newHolidays = new Set(newInput.holidays.map((h) => h.date));
@@ -132,9 +144,11 @@ export function scopeOfChange(oldInput: EngineInput, newInput: EngineInput): Cha
   // split first week, this month must take that off away (or add one) in that week.
   const firstWeek = monthWeeks(newInput.month)[0];
   if (startsLastMonth(firstWeek)) {
+    const oldPrevious = groupByEmployee(oldInput.previousEntries ?? []);
+    const newPrevious = groupByEmployee(newInput.previousEntries ?? []);
     for (const employee of newInput.employees) {
-      const before = previousWeekState(oldInput, employee.id, firstWeek);
-      const after = previousWeekState(newInput, employee.id, firstWeek);
+      const before = previousWeekState(oldPrevious[employee.id] ?? [], firstWeek);
+      const after = previousWeekState(newPrevious[employee.id] ?? [], firstWeek);
       if (before !== after) {
         employeeIds.add(employee.id);
         for (const d of firstWeek.days) dates.add(d);

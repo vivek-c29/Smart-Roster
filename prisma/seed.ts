@@ -329,6 +329,10 @@ async function main(): Promise<void> {
   await prisma.employee.deleteMany();
   await prisma.pod.deleteMany();
   await prisma.holiday.deleteMany();
+  await prisma.rosterSettings.deleteMany();
+
+  console.log("Creating roster rules...");
+  await prisma.rosterSettings.create({ data: { id: "default", maxConsecutiveWorkDays: 10 } });
 
   console.log("Creating processes...");
   const processIdByCode: Record<string, string> = {};
