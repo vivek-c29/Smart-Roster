@@ -2,7 +2,7 @@
 // Live list of conflicts. It always reflects the latest validateRoster() result, because the
 // page re-runs the validator on every load and after every edit.
 import { useState } from "react";
-import { SeverityBadge } from "../ui";
+import { SeverityBadge, Spinner } from "../ui";
 import { callApi } from "@/lib/client-api";
 import { SimpleMarkdown } from "../SimpleMarkdown";
 import { prettyDate } from "@/lib/labels";
@@ -25,8 +25,11 @@ export function ConflictItem(props: ItemProps) {
   const c = props.conflict;
   const [explanation, setExplanation] = useState<string | null>(null);
   const [explaining, setExplaining] = useState(false);
+  // Index of the suggestion whose Apply was clicked, so only that button shows a spinner.
+  const [clicked, setClicked] = useState<number | null>(null);
 
   async function explain() {
+    if (explaining) return; // no double submit
     setExplaining(true);
     try {
       const result = await callApi<{ text: string }>("/api/ai/explain", "POST", { month: props.explainMonth, conflictId: c.id });
@@ -55,8 +58,18 @@ export function ConflictItem(props: ItemProps) {
       </div>
       <p className="text-gray-800">{c.message}</p>
       {props.explainMonth && explanation === null && (
-        <button onClick={explain} disabled={explaining} className="mt-1 text-xs font-medium text-purple-700 hover:underline disabled:opacity-50">
-          {explaining ? "Asking the AI..." : "✨ Explain (AI)"}
+        <button
+          onClick={explain}
+          disabled={explaining}
+          className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-purple-700 hover:underline disabled:cursor-wait disabled:opacity-70"
+        >
+          {explaining ? (
+            <>
+              <Spinner className="h-3 w-3" /> Asking the AI… (~10 s)
+            </>
+          ) : (
+            "✨ Explain (AI)"
+          )}
         </button>
       )}
       {explanation !== null && (
@@ -73,10 +86,19 @@ export function ConflictItem(props: ItemProps) {
               {canApply(s) && (
                 <button
                   disabled={props.busy}
-                  onClick={() => props.onApply(s)}
-                  className="rounded bg-indigo-600 px-2 py-0.5 font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                  onClick={() => {
+                    setClicked(index);
+                    props.onApply(s);
+                  }}
+                  className="inline-flex items-center gap-1 rounded bg-indigo-600 px-2 py-0.5 font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Apply
+                  {props.busy && clicked === index ? (
+                    <>
+                      <Spinner className="h-3 w-3" /> Applying…
+                    </>
+                  ) : (
+                    "Apply"
+                  )}
                 </button>
               )}
             </li>

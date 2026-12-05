@@ -43,6 +43,7 @@ export function EntityForm(props: Props) {
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault(); // stop the browser's normal page-reloading form submit
+    if (saving) return; // no double submit
     setSaving(true);
     setError(null);
     try {
@@ -153,11 +154,11 @@ export function EntityForm(props: Props) {
       ))}
       <ErrorText message={error} />
       <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={props.onCancel}>
+        <Button variant="secondary" disabled={saving} onClick={props.onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={saving}>
-          {saving ? "Saving..." : "Save"}
+        <Button type="submit" busy={saving} busyLabel="Saving…">
+          Save
         </Button>
       </div>
     </form>

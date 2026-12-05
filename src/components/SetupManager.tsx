@@ -1,11 +1,12 @@
 "use client";
 // One setup screen: search box + table + add/edit dialog + delete.
 // After any save, the server repairs saved rosters; we show what changed, then reload the data.
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { EntityForm } from "./EntityForm";
 import { EntityTable } from "./EntityTable";
-import { Button, ErrorText, Modal } from "./ui";
+import { Button, Modal } from "./ui";
+import { showToast } from "./Toaster";
 import { callApi } from "@/lib/client-api";
 import { findEntity, type EntityKey, type FormValues, type OptionLists, type SetupRow } from "@/lib/setup-config";
 import type { RepairReport } from "@/lib/roster-service";
@@ -18,8 +19,9 @@ export function SetupManager(props: Props) {
   const router = useRouter();
   const [editing, setEditing] = useState<SetupRow | "new" | null>(null);
   const [search, setSearch] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Id of the row being deleted, so only its Delete button shows a spinner.
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [, startRefresh] = useTransition();
 
   if (!def) return null;
 
@@ -36,20 +38,23 @@ export function SetupManager(props: Props) {
     const method = editing === "new" ? "POST" : "PUT";
     const result = await callApi<{ repairs: RepairReport[] }>(url, method, { values });
     setEditing(null);
-    setMessage(describeRepairs(result.repairs));
-    router.refresh(); // re-run the server page so the table shows fresh data
+    showToast(describeRepairs(result.repairs));
+    startRefresh(() => router.refresh()); // re-run the server page so the table shows fresh data
   }
 
   async function handleDelete(row: SetupRow) {
     const name = Object.values(row.display)[0];
+    if (deletingId !== null) return; // no double submit
     if (!window.confirm(`Delete ${def!.singular} "${name}"?`)) return;
-    setError(null);
+    setDeletingId(row.id);
     try {
       const result = await callApi<{ repairs: RepairReport[] }>(`/api/setup/${def!.key}/${row.id}`, "DELETE");
-      setMessage(describeRepairs(result.repairs).replace("Saved.", "Deleted."));
-      router.refresh();
+      showToast(describeRepairs(result.repairs).replace("Saved.", "Deleted."));
+      startRefresh(() => router.refresh());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Delete failed.");
+      showToast(err instanceof Error ? err.message : "Delete failed.", "error");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -67,7 +72,7 @@ export function SetupManager(props: Props) {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={`Search ${def.title.toLowerCase()}...`}
-          className="w-64 rounded-md border border-gray-300 px-2 py-1.5 text-sm"
+          className="w-64 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm shadow-sm"
         />
         <span className="text-sm text-gray-500">{visibleRows.length} shown</span>
         <div className="ml-auto">
@@ -75,15 +80,13 @@ export function SetupManager(props: Props) {
         </div>
       </div>
 
-      {message && (
-        <p className="flex justify-between rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-          {message}
-          <button onClick={() => setMessage(null)} className="ml-4 text-emerald-600">×</button>
-        </p>
-      )}
-      <ErrorText message={error} />
-
-      <EntityTable columns={def.columns} rows={visibleRows} onEdit={(row) => setEditing(row)} onDelete={handleDelete} />
+      <EntityTable
+        columns={def.columns}
+        rows={visibleRows}
+        deletingId={deletingId}
+        onEdit={(row) => setEditing(row)}
+        onDelete={handleDelete}
+      />
 
       {editing !== null && (
         <Modal

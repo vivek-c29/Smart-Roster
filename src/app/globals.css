@@ -5,7 +5,44 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/*
+  Status colours. Each one has a single meaning everywhere in the app.
+  Tailwind turns "--color-hard" into classes like bg-hard, text-hard, border-hard,
+  and "--color-hard-soft" into bg-hard-soft (the light background version).
+*/
+@theme {
+  --color-hard: #b91c1c; /* red: HARD conflict, coverage gap */
+  --color-hard-soft: #fee2e2;
+  --color-soft: #b45309; /* amber: SOFT conflict, preference overridden, understaffed */
+  --color-soft-soft: #fef3c7;
+  --color-ok: #047857; /* green: covered, rule met */
+  --color-ok-soft: #d1fae5;
+  --color-info: #475569; /* slate: INFO notes */
+  --color-info-soft: #f1f5f9;
+  --color-off: #0369a1; /* blue: weekly off */
+  --color-off-soft: #e0f2fe;
+  --color-holiday: #7e22ce; /* purple: public holiday */
+  --color-holiday-soft: #f3e8ff;
+  --color-leave: #854d0e; /* yellow: leave */
+  --color-leave-soft: #fef08a;
+}
+
 /* A light theme only: a roster grid is easier to read on white. */
 body {
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+/* Toast slide-in, used by src/components/Toaster.tsx */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.toast-in {
+  animation: toast-in 150ms ease-out;
 }

@@ -187,8 +187,8 @@ function EntryPanel(props: Props & { employeeId: string; date: string }) {
           </div>
         )}
 
-        <Button disabled={props.busy} onClick={() => props.onEdit({ employeeId, date, status, tasks })}>
-          {props.busy ? "Checking..." : "Save and re-validate"}
+        <Button busy={props.busy} busyLabel="Saving and re-validating…" onClick={() => props.onEdit({ employeeId, date, status, tasks })}>
+          Save and re-validate
         </Button>
         <p className="mt-1 text-xs text-gray-500">
           The day is locked so repairs keep it. Other people are not moved; the validator shows any new conflicts.

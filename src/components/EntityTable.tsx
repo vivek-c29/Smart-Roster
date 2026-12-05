@@ -5,16 +5,17 @@ import type { ColumnDef, SetupRow } from "@/lib/setup-config";
 type Props = {
   columns: ColumnDef[];
   rows: SetupRow[];
+  deletingId: string | null; // the row whose delete is running (shows a spinner)
   onEdit: (row: SetupRow) => void;
   onDelete: (row: SetupRow) => void;
 };
 
 export function EntityTable(props: Props) {
   if (props.rows.length === 0) {
-    return <p className="rounded-md border border-dashed p-6 text-center text-sm text-gray-500">Nothing here yet.</p>;
+    return <p className="rounded-md border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-500">Nothing here yet.</p>;
   }
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200">
+    <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
       <table className="w-full text-sm">
         <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
           <tr>
@@ -35,11 +36,18 @@ export function EntityTable(props: Props) {
                 </td>
               ))}
               <td className="whitespace-nowrap px-3 py-2 text-right">
-                <Button variant="ghost" small onClick={() => props.onEdit(row)}>
+                <Button variant="ghost" small disabled={props.deletingId !== null} onClick={() => props.onEdit(row)}>
                   Edit
                 </Button>
-                <Button variant="ghost" small onClick={() => props.onDelete(row)}>
-                  <span className="text-red-600">Delete</span>
+                <Button
+                  variant="ghost"
+                  small
+                  disabled={props.deletingId !== null}
+                  busy={props.deletingId === row.id}
+                  busyLabel="Deleting…"
+                  onClick={() => props.onDelete(row)}
+                >
+                  <span className="text-hard">Delete</span>
                 </Button>
               </td>
             </tr>

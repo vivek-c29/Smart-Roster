@@ -1,10 +1,11 @@
 "use client";
 // Change flow (F1-F3, USP 2): describe a leave -> see what it would do (what-if) -> apply.
 // The preview saves nothing. Apply saves the leave and repairs only the affected people and weeks.
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Card, ErrorText, SeverityBadge } from "./ui";
+import { showToast } from "./Toaster";
 import { callApi } from "@/lib/client-api";
 import { STATUS_STYLE, prettyDate } from "@/lib/labels";
 import type { Conflict, RosterEntry } from "@/lib/engine/types";
@@ -32,14 +33,17 @@ export function ChangeFlow(props: Props) {
   const [endDate, setEndDate] = useState(`${props.month}-13`);
   const [type, setType] = useState("SICK");
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [busy, setBusy] = useState(false);
+  // Which request is running, so only that button shows a spinner. null = nothing running.
+  const [busy, setBusy] = useState<"preview" | "apply" | null>(null);
+  const [refreshing, startRefresh] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
   const leave = { employeeId, startDate, endDate, type, status: "APPROVED", note: "Added from the change flow" };
 
   async function runPreview() {
-    setBusy(true);
+    if (busy !== null) return; // no double submit
+    setBusy("preview");
     setError(null);
     setDone(null);
     try {
@@ -48,23 +52,27 @@ export function ChangeFlow(props: Props) {
       setPreview(null);
       setError(err instanceof Error ? err.message : "Preview failed.");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   async function apply() {
-    setBusy(true);
+    if (busy !== null) return; // no double submit
+    setBusy("apply");
     setError(null);
     try {
       const result = await callApi<{ repairs: RepairReport[] }>("/api/changes/apply", "POST", { month: props.month, leave });
       const parts = result.repairs.map((r) => `${r.month}: ${r.changedDays} day(s) changed, ${r.hardConflicts} HARD left`);
       setDone(`Leave saved and roster repaired. ${parts.join("; ")}`);
       setPreview(null);
-      router.refresh();
+      showToast("Leave saved and the roster repaired.");
+      startRefresh(() => router.refresh());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Apply failed.");
+      const message = err instanceof Error ? err.message : "Apply failed.";
+      setError(message);
+      showToast(message, "error");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -108,11 +116,16 @@ export function ChangeFlow(props: Props) {
           </select>
         </label>
         <ErrorText message={error} />
-        <Button onClick={runPreview} disabled={busy || employeeId === ""}>
-          {busy && !preview ? "Checking..." : "2. Preview impact (what-if)"}
+        <Button
+          onClick={runPreview}
+          disabled={busy !== null || refreshing || employeeId === ""}
+          busy={busy === "preview"}
+          busyLabel="Checking impact…"
+        >
+          2. Preview impact (what-if)
         </Button>
         {done && (
-          <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          <p className="rounded-md bg-ok-soft px-3 py-2 text-sm text-ok">
             {done}{" "}
             <Link href={`/roster?month=${props.month}&view=employee&key=${employeeId}`} className="underline">
               View in roster
@@ -136,14 +149,16 @@ export function ChangeFlow(props: Props) {
                 <h2 className="font-semibold">Impact of this change</h2>
                 <span className="text-sm">
                   HARD conflicts: {preview.hardBefore} →{" "}
-                  <strong className={preview.hardAfter > preview.hardBefore ? "text-red-700" : "text-emerald-700"}>
+                  <strong className={preview.hardAfter > preview.hardBefore ? "text-hard" : "text-ok"}>
                     {preview.hardAfter}
                   </strong>
                 </span>
                 <span className="text-sm">{preview.changedEntries.length} employee-day(s) re-planned</span>
                 <div className="ml-auto flex gap-2">
-                  <Button variant="secondary" onClick={() => setPreview(null)}>Discard</Button>
-                  <Button onClick={apply} disabled={busy}>{busy ? "Applying..." : "3. Apply change"}</Button>
+                  <Button variant="secondary" disabled={busy !== null} onClick={() => setPreview(null)}>Discard</Button>
+                  <Button onClick={apply} disabled={busy !== null} busy={busy === "apply"} busyLabel="Applying…">
+                    3. Apply change
+                  </Button>
                 </div>
               </div>
             </Card>
@@ -151,7 +166,7 @@ export function ChangeFlow(props: Props) {
             <Card>
               <h3 className="mb-2 font-semibold">New conflicts ({preview.newConflicts.length})</h3>
               {preview.newConflicts.length === 0 ? (
-                <p className="text-sm text-emerald-700">None: the remaining staff and backups still meet every requirement.</p>
+                <p className="text-sm text-ok">None: the remaining staff and backups still meet every requirement.</p>
               ) : (
                 <ul className="space-y-2 text-sm">
                   {preview.newConflicts.map((c) => (

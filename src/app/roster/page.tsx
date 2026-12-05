@@ -7,6 +7,7 @@ import { prettyMonth } from "@/lib/labels";
 import { MonthPicker } from "@/components/MonthPicker";
 import { GenerateButton } from "@/components/GenerateButton";
 import { RosterView } from "@/components/roster/RosterView";
+import { DownloadButton } from "@/components/DownloadButton";
 import { aiConfigured } from "@/lib/ai/gemini";
 import { pickMonth } from "@/lib/month";
 
@@ -32,13 +33,16 @@ export default async function RosterPage(props: PageProps<"/roster">) {
         <div className="ml-auto flex items-center gap-3">
           {state.entries !== null && (
             <>
-              {/* Plain links: the browser downloads the CSV the API returns. */}
-              <a href={`/api/roster/export?month=${month}&format=grid`} className="text-sm text-indigo-700 hover:underline">
-                ⬇ CSV (grid)
-              </a>
-              <a href={`/api/roster/export?month=${month}&format=detailed`} className="text-sm text-indigo-700 hover:underline">
-                ⬇ CSV (detailed, with reasons)
-              </a>
+              <DownloadButton
+                url={`/api/roster/export?month=${month}&format=grid`}
+                fileName={`roster-${month}-grid.csv`}
+                label="CSV (grid)"
+              />
+              <DownloadButton
+                url={`/api/roster/export?month=${month}&format=detailed`}
+                fileName={`roster-${month}-detailed.csv`}
+                label="CSV (detailed, with reasons)"
+              />
             </>
           )}
           <Link href={`/changes?month=${month}`} className="text-sm text-indigo-700 hover:underline">

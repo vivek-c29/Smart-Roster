@@ -2,12 +2,13 @@
 // The interactive roster screen: Group-by toolbar, grid (or employee calendar), side panel and
 // live conflict panel. Edits and one-click fixes go to the API; then router.refresh() re-runs the
 // server page, which re-validates the roster, so the conflicts shown are always current.
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RosterGrid } from "./RosterGrid";
 import { EmployeeCalendar } from "./EmployeeCalendar";
 import { CellPanel, type EditRequest } from "./CellPanel";
 import { ConflictPanel } from "./ConflictPanel";
+import { showToast } from "../Toaster";
 import { STATUS_STYLE } from "@/lib/labels";
 import { callApi } from "@/lib/client-api";
 import { buildLookups, buildSections, defaultKey, type GroupBy, type Selection } from "@/lib/roster-view";
@@ -41,8 +42,10 @@ export function RosterView(props: Props) {
   const [groupBy, setGroupBy] = useState<GroupBy>(props.initialGroupBy);
   const [key, setKey] = useState<string>(props.initialKey);
   const [selection, setSelection] = useState<Selection>(null);
-  const [busy, setBusy] = useState(false);
-  const [flash, setFlash] = useState<{ text: string; isError: boolean } | null>(null);
+  const [saving, setSaving] = useState(false);
+  // refreshing stays true until the page has re-loaded and re-validated the roster.
+  const [refreshing, startRefresh] = useTransition();
+  const busy = saving || refreshing;
 
   const lookups = buildLookups(input, props.entries, props.conflicts, props.coverage.rows);
 
@@ -67,18 +70,18 @@ export function RosterView(props: Props) {
   // ---------- Actions ----------
 
   async function runAction(work: () => Promise<Counts | { repairs: unknown[] }>, successText: string) {
-    setBusy(true);
-    setFlash(null);
+    if (busy) return; // no double submit
+    setSaving(true);
     try {
       const result = await work();
       let text = successText;
       if ("hard" in result) text += ` Re-validated: ${result.hard} HARD, ${result.soft} SOFT conflict(s).`;
-      setFlash({ text, isError: false });
-      router.refresh();
+      showToast(text);
+      startRefresh(() => router.refresh());
     } catch (err) {
-      setFlash({ text: err instanceof Error ? err.message : "Something went wrong.", isError: true });
+      showToast(err instanceof Error ? err.message : "Something went wrong.", "error");
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   }
 
@@ -144,12 +147,6 @@ export function RosterView(props: Props) {
           </span>
         </div>
       </div>
-
-      {flash && (
-        <p className={`rounded-md px-3 py-2 text-sm ${flash.isError ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`}>
-          {flash.text}
-        </p>
-      )}
 
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
         <div className="min-w-0 flex-1 space-y-4">

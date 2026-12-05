@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Nav } from "@/components/Nav";
+import { Toaster } from "@/components/Toaster";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col bg-gray-50 text-gray-900">
         <Nav />
         <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6">{children}</main>
+        <Toaster />
       </body>
     </html>
   );
