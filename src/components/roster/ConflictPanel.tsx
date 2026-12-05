@@ -122,11 +122,22 @@ export function ConflictPanel(props: PanelProps) {
 
   const counts: Record<Severity, number> = { HARD: 0, SOFT: 0, INFO: 0 };
   for (const c of props.conflicts) counts[c.severity] += 1;
-  const visible = props.conflicts.filter((c) => show[c.severity]);
   const severities: Severity[] = ["HARD", "SOFT", "INFO"];
+  const visibleCount = props.conflicts.filter((c) => show[c.severity]).length;
+
+  const GROUP_TITLE: Record<Severity, string> = {
+    HARD: "HARD: must be fixed or accepted",
+    SOFT: "SOFT: preferences overridden",
+    INFO: "INFO: for your information",
+  };
+  const GROUP_COLOR: Record<Severity, string> = {
+    HARD: "text-hard",
+    SOFT: "text-soft",
+    INFO: "text-info",
+  };
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-gray-50">
+    <div className="rounded-lg border border-gray-200 bg-gray-50 shadow-sm">
       <div className="border-b border-gray-200 px-3 py-2">
         <h2 className="font-semibold">Conflicts</h2>
         <div className="mt-1 flex gap-3 text-xs">
@@ -137,28 +148,43 @@ export function ConflictPanel(props: PanelProps) {
                 checked={show[severity]}
                 onChange={(e) => setShow({ ...show, [severity]: e.target.checked })}
               />
-              {severity} ({counts[severity]})
+              <span className={GROUP_COLOR[severity]}>{severity}</span> ({counts[severity]})
             </label>
           ))}
         </div>
       </div>
-      {visible.length === 0 ? (
+      {visibleCount === 0 ? (
         <p className="p-4 text-sm text-gray-500">
           {counts.HARD === 0 ? "No HARD conflicts: every rule is met." : "Nothing to show with these filters."}
         </p>
       ) : (
-        <ul className="max-h-[70vh] space-y-2 overflow-y-auto p-2">
-          {visible.map((c) => (
-            <ConflictItem
-              key={c.id}
-              conflict={c}
-              explainMonth={props.explainMonth}
-              busy={props.busy}
-              onApply={props.onApply}
-              onFocus={props.onFocus}
-            />
-          ))}
-        </ul>
+        <div className="max-h-[70vh] space-y-3 overflow-y-auto p-2">
+          {/* One group per severity, most serious first: HARD, then SOFT, then INFO. */}
+          {severities.map((severity) => {
+            if (!show[severity]) return null;
+            const group = props.conflicts.filter((c) => c.severity === severity);
+            if (group.length === 0) return null;
+            return (
+              <section key={severity}>
+                <h3 className={`mb-1.5 px-1 text-xs font-semibold tracking-wide uppercase ${GROUP_COLOR[severity]}`}>
+                  {GROUP_TITLE[severity]} ({group.length})
+                </h3>
+                <ul className="space-y-2">
+                  {group.map((c) => (
+                    <ConflictItem
+                      key={c.id}
+                      conflict={c}
+                      explainMonth={props.explainMonth}
+                      busy={props.busy}
+                      onApply={props.onApply}
+                      onFocus={props.onFocus}
+                    />
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
       )}
     </div>
   );

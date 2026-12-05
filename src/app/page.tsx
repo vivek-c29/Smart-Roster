@@ -5,7 +5,7 @@ import { getRosterState, summarizeConflicts } from "@/lib/roster-service";
 import { makeLabels, prettyDate, prettyMonth } from "@/lib/labels";
 import { MonthPicker } from "@/components/MonthPicker";
 import { GenerateButton } from "@/components/GenerateButton";
-import { Card, SeverityBadge } from "@/components/ui";
+import { Card, EmptyState, PageHeader, SeverityBadge, StatCard } from "@/components/ui";
 import { pickMonth } from "@/lib/month";
 
 export const dynamic = "force-dynamic"; // always read live data
@@ -57,52 +57,29 @@ export default async function Dashboard(props: PageProps<"/">) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-4">
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
+      <PageHeader title={`Dashboard · ${prettyMonth(month)}`}>
         <MonthPicker month={month} />
         <GenerateButton month={month} hasRoster={state.entries !== null} />
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {setupStats.map((s) => (
-          <Link key={s.label} href={s.href} className="rounded-lg border border-gray-200 bg-white p-3 hover:border-indigo-300">
-            <div className="text-2xl font-semibold">{s.value}</div>
-            <div className="text-sm text-gray-600">{s.label}</div>
-          </Link>
-        ))}
-      </div>
+      </PageHeader>
 
       {state.entries === null || state.coverage === null ? (
-        <Card>
-          <p className="text-gray-700">
-            No roster for <strong>{prettyMonth(month)}</strong> yet. Press <strong>Generate roster</strong> to plan the whole
-            team for the month. The engine respects brand calendars, holidays, leave, weekly offs, minimum staffing, load
-            limits and preferences, then validates the result.
-          </p>
-        </Card>
+        <EmptyState>
+          No roster for <strong>{prettyMonth(month)}</strong> yet. Press <strong>Generate roster</strong> to plan the whole
+          team for the month. The engine respects brand calendars, holidays, leave, weekly offs, minimum staffing, load
+          limits and preferences, then validates the result.
+        </EmptyState>
       ) : (
         <>
-          <div className="grid gap-3 md:grid-cols-4">
-            <Card>
-              <div className={`text-3xl font-semibold ${coveragePct >= 99.95 ? "text-emerald-700" : "text-amber-700"}`}>
-                {coveragePct.toFixed(1)}%
-              </div>
-              <div className="text-sm text-gray-600">
-                Required slots covered ({state.coverage.filledSlots} / {state.coverage.requiredSlots})
-              </div>
-            </Card>
-            <Card>
-              <div className="text-3xl font-semibold text-red-700">{counts.hard}</div>
-              <div className="text-sm text-gray-600">HARD conflicts (must be resolved or accepted)</div>
-            </Card>
-            <Card>
-              <div className="text-3xl font-semibold text-amber-700">{counts.soft}</div>
-              <div className="text-sm text-gray-600">SOFT (preferences overridden, with reasons)</div>
-            </Card>
-            <Card>
-              <div className="text-3xl font-semibold text-sky-700">{counts.info}</div>
-              <div className="text-sm text-gray-600">INFO (holiday work, pending leave)</div>
-            </Card>
+          {/* Roster health first: the numbers a manager checks every time. */}
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <StatCard
+              value={`${coveragePct.toFixed(1)}%`}
+              label={`Required slots covered (${state.coverage.filledSlots} / ${state.coverage.requiredSlots})`}
+              tone={coveragePct >= 99.95 ? "ok" : "hard"}
+            />
+            <StatCard value={counts.hard} label="HARD conflicts (must be resolved or accepted)" tone={counts.hard > 0 ? "hard" : "ok"} />
+            <StatCard value={counts.soft} label="SOFT (preferences overridden, with reasons)" tone="soft" />
+            <StatCard value={counts.info} label="INFO (holiday work, pending leave)" tone="info" />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
@@ -114,7 +91,7 @@ export default async function Dashboard(props: PageProps<"/">) {
                 </Link>
               </div>
               {shortByBp.length === 0 ? (
-                <p className="text-sm text-emerald-700">Every brand-process is fully covered on every required day.</p>
+                <p className="text-sm text-ok">Every brand-process is fully covered on every required day.</p>
               ) : (
                 <table className="w-full text-sm">
                   <thead className="text-left text-xs text-gray-500 uppercase">
@@ -136,7 +113,7 @@ export default async function Dashboard(props: PageProps<"/">) {
                               {labels.bpLabel[row.bpId]}
                             </Link>
                           </td>
-                          <td className="py-1 text-red-700">
+                          <td className="py-1 text-hard">
                             {row.short} of {row.required} required days
                           </td>
                         </tr>
@@ -155,7 +132,7 @@ export default async function Dashboard(props: PageProps<"/">) {
             <Card>
               <h2 className="mb-2 font-semibold">HARD conflicts</h2>
               {hardConflicts.length === 0 ? (
-                <p className="text-sm text-emerald-700">None. Every mandatory rule is met.</p>
+                <p className="text-sm text-ok">None. Every mandatory rule is met.</p>
               ) : (
                 <ul className="space-y-2 text-sm">
                   {hardConflicts.slice(0, 8).map((c) => (
@@ -173,6 +150,20 @@ export default async function Dashboard(props: PageProps<"/">) {
           </div>
         </>
       )}
+
+      {/* Setup at a glance: smaller cards, each opens its setup screen. */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {setupStats.map((s) => (
+          <Link
+            key={s.label}
+            href={s.href}
+            className="flex items-baseline justify-between rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-sm transition-colors hover:border-indigo-300"
+          >
+            <span className="text-sm text-gray-600">{s.label}</span>
+            <span className="text-xl font-semibold tabular-nums">{s.value}</span>
+          </Link>
+        ))}
+      </div>
 
       {savedMonths.length > 0 && (
         <p className="text-sm text-gray-500">

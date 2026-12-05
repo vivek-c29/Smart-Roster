@@ -132,21 +132,9 @@ export function RosterView(props: Props) {
             ))}
           </select>
         )}
-        <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
-          {(Object.keys(STATUS_STYLE) as (keyof typeof STATUS_STYLE)[]).map((s) => (
-            <span key={s} className={`${STATUS_STYLE[s].className} rounded border border-gray-200 px-1.5 py-0.5`}>
-              {STATUS_STYLE[s].short || "CS"} {STATUS_STYLE[s].label.toLowerCase()}
-            </span>
-          ))}
-          <span className="rounded border border-gray-200 px-1.5 py-0.5">CS+1 = two processes</span>
-          <span className="rounded border border-gray-200 px-1.5 py-0.5">— spare (available as backup)</span>
-          <span className="rounded border border-gray-200 px-1.5 py-0.5 font-bold text-orange-700">bold = backup cover</span>
-          <span className="rounded border border-gray-200 px-1.5 py-0.5">✎ manual</span>
-          <span className="rounded border border-gray-200 px-1.5 py-0.5">
-            <span className="text-hard">●</span> conflict
-          </span>
-        </div>
       </div>
+
+      <Legend />
 
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
         <div className="min-w-0 flex-1 space-y-4">
@@ -160,7 +148,7 @@ export function RosterView(props: Props) {
             ))
           )}
         </div>
-        <aside className="w-full shrink-0 space-y-3 xl:sticky xl:top-4 xl:w-[380px]">
+        <aside className="w-full shrink-0 space-y-3 xl:sticky xl:top-20 xl:w-[380px]">
           <CellPanel
             selection={selection}
             lookups={lookups}
@@ -178,3 +166,44 @@ export function RosterView(props: Props) {
   );
 }
 
+/** One small coloured square with a label, for the legend. */
+function Swatch(props: { className: string; text?: string; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className={`${props.className} inline-flex h-5 min-w-7 items-center justify-center rounded border border-gray-200 px-1 text-[10px]`}>
+        {props.text ?? ""}
+      </span>
+      <span className="text-gray-600">{props.label}</span>
+    </span>
+  );
+}
+
+/** What the colours and symbols in the grid mean. Always visible above the grid. */
+function Legend() {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs shadow-sm">
+      <span className="font-semibold text-gray-700">Legend</span>
+      <Swatch className="bg-white text-gray-800" text="CS" label="working (process code)" />
+      <Swatch className="bg-white text-gray-800" text="CS+1" label="two processes" />
+      <Swatch className="bg-white text-gray-800" text="—" label="spare (backup)" />
+      <Swatch className="bg-white font-bold text-orange-700" text="CS" label="backup cover" />
+      {(Object.keys(STATUS_STYLE) as (keyof typeof STATUS_STYLE)[])
+        .filter((s) => s !== "WORK")
+        .map((s) => (
+          <Swatch key={s} className={STATUS_STYLE[s].className} text={STATUS_STYLE[s].short} label={STATUS_STYLE[s].label.toLowerCase()} />
+        ))}
+      <span className="h-4 border-l border-gray-200" />
+      <Swatch className="bg-ok-soft text-ok" text="1/1" label="covered" />
+      <Swatch className="bg-hard-soft font-bold text-hard" text="1/2" label="short" />
+      <Swatch className="bg-hard font-bold text-white" text="0/1" label="gap" />
+      <span className="h-4 border-l border-gray-200" />
+      <Swatch className="bg-gray-100" label="weekend" />
+      <Swatch className="bg-holiday-soft" label="holiday column" />
+      <span className="inline-flex items-center gap-1.5 text-gray-600">
+        <span className="h-2 w-2 rounded-full bg-hard" /> HARD
+        <span className="ml-1 h-2 w-2 rounded-full bg-soft" /> SOFT conflict
+      </span>
+      <span className="text-gray-600">✎ manual edit</span>
+    </div>
+  );
+}
